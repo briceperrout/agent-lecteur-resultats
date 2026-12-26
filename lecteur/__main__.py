@@ -4,7 +4,6 @@ import argparse
 import os
 import sys
 from datetime import date
-from pathlib import Path
 
 from lecteur import RACINE, Alerte, reconnaissance, sec
 
@@ -22,7 +21,7 @@ def _analyseur() -> argparse.ArgumentParser:
     commandes.add_parser("lire", help="lire et noter des communiqués")
     r = commandes.add_parser("reconnaissance", help="chercher le dernier communiqué de chaque entreprise")
     _periode(r)
-    r.add_argument("--exemples", type=Path, help="dossier où garder trois réponses de la SEC")
+    r.add_argument("--textes", action="store_true", help="extraire aussi chaque texte et compter ses mots")
     return a
 
 
@@ -30,12 +29,8 @@ def _reconnaissance(a: argparse.Namespace) -> None:
     contact = os.environ.get("SEC_CONTACT", "")
     trouves, alertes = reconnaissance.parcourir(sec.entreprises(LISTE_ESSAI), a.debut, a.fin, contact)
     print(reconnaissance.bilan(trouves, alertes))
-    if a.exemples:
-        a.exemples.mkdir(parents=True, exist_ok=True)
-        for c in trouves[:3]:
-            entete = f"{c.url.rsplit('/', 1)[0]}/{c.accession}-index-headers.html"
-            (a.exemples / f"{c.ticker}-entete.html").write_bytes(sec.recuperer(entete, contact))
-            (a.exemples / f"{c.ticker}-lien.txt").write_text(f"{c.url}\n{c.depose_le.isoformat()}\n", encoding="utf-8")
+    if a.textes:
+        print(*reconnaissance.releve(trouves, contact), sep="\n")
 
 
 def principal(arguments: list[str] | None = None) -> int:
