@@ -1,0 +1,89 @@
+"""Du communiqué HTML au texte donné au modèle. Ces règles sont gelées : elles décident de ce que le modèle voit."""
+
+import hashlib
+import re
+from collections.abc import Callable
+
+from bs4 import BeautifulSoup, NavigableString, Tag
+
+from lecteur import Alerte
+
+MOTS_MINIMUM = 150
+MOTS_CELLULE = 60  # au-delà, la cellule sert à la mise en page : ses paragraphes restent séparés
+BLOCS = {"address", "article", "blockquote", "body", "center", "dd", "div", "dl", "dt", "footer", "h1", "h2", "h3", "h4", "h5", "h6",
+         "header", "hr", "li", "ol", "p", "pre", "section", "table", "tbody", "tfoot", "thead", "title", "tr", "ul"}
+INVISIBLES = ["script", "style", "head", "noscript", "ix:header"]
+CACHE = re.compile(r"display\s*:\s*none|visibility\s*:\s*hidden", re.I)
+SAUT, CELLULE = "\x00", "\x01"
+
+
+def _decoder(contenu: bytes) -> str:
+    try:
+        return contenu.decode("utf-8")
+    except UnicodeDecodeError:
+        return contenu.decode("cp1252", "replace")
+
+
+def _parcourir(noeud: Tag, dans_cellule: bool, morceaux: list[str]) -> None:
+    for enfant in noeud.children:
+        if isinstance(enfant, NavigableString):
+            if type(enfant) is NavigableString:  # ni commentaire, ni déclaration
+                morceaux.append(str(enfant))
+        elif enfant.name == "br":
+            morceaux.append(" " if dans_cellule else SAUT)
+        elif enfant.name in ("td", "th"):
+            morceaux.append(CELLULE)
+            mise_en_page = enfant.find("table") is not None or len(enfant.get_text(" ").split()) > MOTS_CELLULE
+            _parcourir(enfant, not mise_en_page, morceaux)
+            morceaux.append(CELLULE)
+        else:
+            separateur = (" " if dans_cellule else SAUT) if enfant.name in BLOCS else ""
+            morceaux.append(separateur)
+            _parcourir(enfant, dans_cellule, morceaux)
+            morceaux.append(separateur)
+
+
+def _ligne(brute: str) -> str:
+    cellules = (re.sub(r"\s+", " ", c).strip() for c in brute.split(CELLULE))
+    return " | ".join(c for c in cellules if c)
+
+
+def texte(contenu: bytes) -> str:
+    """Un paragraphe ou une rangée de tableau par ligne."""
+    source = _decoder(contenu).replace(SAUT, "").replace(CELLULE, "")
+    if enveloppe := re.search(r"<DOCUMENT>.*?<TEXT>(.*?)(</TEXT>|\Z)", source, re.S | re.I):
+        source = enveloppe[1]
+    if re.search(r"<(html|body|p|div|table|font|br|img)\b", source, re.I):
+        page = BeautifulSoup(source, "lxml")
+        for balise in page.find_all(INVISIBLES) + page.find_all(style=CACHE):
+            balise.decompose()
+        morceaux: list[str] = []
+        _parcourir(page, False, morceaux)
+        brut = "".join(morceaux)
+    else:
+        brut = source.replace("\n", SAUT)
+    lignes = [ligne for brute in brut.split(SAUT) if (ligne := _ligne(brute))]
+    if sum(len(ligne.split()) for ligne in lignes) < MOTS_MINIMUM:
+        raise Alerte("texte trop court : communiqué vide, en images ou mal formé")
+    return "\n".join(lignes)
+
+
+def empreinte(texte: str) -> str:
+    return hashlib.sha256(texte.encode("utf-8")).hexdigest()
+
+
+def couper(texte: str, limite: int, compter: Callable[[str], int]) -> tuple[str, bool]:
+    """Garder le début du texte, en lignes entières, sans dépasser `limite`. Vrai si le texte est coupé."""
+    if compter(texte) <= limite:
+        return texte, False
+    lignes = texte.split("\n")
+    bas, haut = 0, len(lignes) - 1  # nombre de lignes gardées
+    while bas < haut:
+        milieu = (bas + haut + 1) // 2
+        if compter("\n".join(lignes[:milieu])) <= limite:
+            bas = milieu
+        else:
+            haut = milieu - 1
+    if bas == 0:
+        raise Alerte("la première ligne dépasse à elle seule la limite de lecture")
+    return "\n".join(lignes[:bas]), True
