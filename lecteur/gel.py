@@ -16,7 +16,7 @@ from pathlib import Path
 import yaml
 
 from lecteur import Alerte, extraction
-from lecteur.essais import lire_tirage, mesurer_lot
+from lecteur.essais import feuille_notee, lire_tirage, mesurer_lot
 from lecteur.lecture import Lecture, rejouer
 from lecteur.modele import conditions
 from lecteur.sec import dernier_communique, recuperer
@@ -56,8 +56,9 @@ def ecrire_etat(racine: Path, dossier: Path, debut_exclu: date, fin_incluse: dat
     (dossier / "etat.json").write_text(json.dumps(contenu, indent=2) + "\n", encoding="utf-8")
 
 
-def _pieces(lot: int, modele: str) -> list[str]:
-    return [f"essais/lot-{lot}/{n}" for n in ("tirage.csv", "etat.json", f"lectures-{modele}.jsonl", "notes_brice.csv", "mesures.json")]
+def _pieces(racine: Path, lot: int, modele: str) -> list[str]:
+    notes = feuille_notee(racine / f"essais/lot-{lot}").name
+    return [f"essais/lot-{lot}/{n}" for n in ("tirage.csv", "etat.json", f"lectures-{modele}.jsonl", notes, "mesures.json")]
 
 
 def _dernier_lot(racine: Path) -> int:
@@ -135,7 +136,7 @@ def geler(racine: Path, modele: str) -> None:
         "gele_le": _maintenant(), "modele": modele, "lot": lot,
         "regles": {f: _empreinte(racine / f) for f in sorted(_regles(racine))},
         "code": {f: _empreinte(racine / f) for f in CODE},
-        "essai": {f: _empreinte(racine / f) for f in _pieces(lot, modele)},
+        "essai": {f: _empreinte(racine / f) for f in _pieces(racine, lot, modele)},
     }
     registre.write_text(json.dumps(contenu, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
 

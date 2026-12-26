@@ -194,9 +194,18 @@ def _lire_lectures(fichier: Path, tires: list[Tire]) -> list[Lecture]:
     return lectures
 
 
+def feuille_notee(dossier: Path) -> Path:
+    """La feuille remplie, nommée d'après celui qui a noté : notes_brice.csv, notes_claude.csv."""
+    feuilles = sorted(dossier.glob("notes_*.csv"))
+    if len(feuilles) != 1:
+        raise Alerte(f"il faut une seule feuille de notes dans {dossier.name}, {len(feuilles)} trouvée(s)")
+    return feuilles[0]
+
+
 def mesurer_lot(dossier: Path) -> dict:
     """Mesures de chaque modèle et choix. Un modèle dont les lectures sont incomplètes échoue, sans bloquer l'autre."""
-    tires, brice = lire_tirage(dossier / "tirage.csv"), lire_feuille((dossier / "notes_brice.csv").read_text(encoding="utf-8"))
+    notes = feuille_notee(dossier)
+    tires, brice = lire_tirage(dossier / "tirage.csv"), lire_feuille(notes.read_text(encoding="utf-8"))
     mesures = {}
     for f in sorted(dossier.glob("lectures-*.jsonl")):
         try:
@@ -205,11 +214,11 @@ def mesurer_lot(dossier: Path) -> dict:
         except Alerte as a:
             m = {"reussi": False, "motif": str(a)}
         mesures[f.stem.removeprefix("lectures-")] = m
-    return {"lot": int(dossier.name.removeprefix("lot-")), "seuils": SEUILS, "modeles": mesures, "choix": choisir(mesures)}
+    return {"lot": int(dossier.name.removeprefix("lot-")), "seuils": SEUILS, "correcteur": notes.stem.removeprefix("notes_"), "modeles": mesures, "choix": choisir(mesures)}
 
 
 def tableau(resultat: dict) -> str:
-    lignes = ["| Modèle | Citations exactes | Stabilité | Accord avec Brice | Textes coupés | Non dit | Temps moyen | Réussi |", "|---" * 8 + "|"]
+    lignes = [f"| Modèle | Citations exactes | Stabilité | Accord avec {resultat['correcteur'].capitalize()} | Textes coupés | Non dit | Temps moyen | Réussi |", "|---" * 8 + "|"]
     motifs = []
     for n, m in resultat["modeles"].items():
         if "motif" in m:

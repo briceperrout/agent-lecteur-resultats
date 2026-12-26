@@ -101,6 +101,7 @@ Les communiqués d'essai viennent de la saison de novembre 2026. Ils servent à 
 | Accord avec Brice : 10 rapports | même sens au moins 8 fois sur 10 |
 
 - **Même sens :** totaux tous deux au-dessus de +1, tous deux sous -1, ou tous deux entre les deux. **[Proposé]**
+- **Changement du 26 décembre 2026, demandé par Brice avant de voir le moindre résultat :** pour le lot 1, Claude note les 10 rapports à sa place. Le seuil ne change pas. Ce contrôle est plus faible : une IA en juge une autre, et elles peuvent partager les mêmes erreurs.
 - Brice note ses 10 rapports **avant** de voir les notes du modèle.
 - Les 20 rapports sont tirés au sort avec une graine fixe. Les 10 premiers sont ceux de Brice. **[Proposé]**
 - Si la consigne est corrigée après un échec, l'essai suivant utilise **20 nouveaux rapports**. Sinon, on réglerait la grille sur les réponses déjà vues. Pour l'accord avec Brice, cela lui demande de noter 10 nouveaux rapports. **[Proposé]**

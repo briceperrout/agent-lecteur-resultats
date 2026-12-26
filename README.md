@@ -19,7 +19,7 @@ Portefeuille fictif, pas un conseil d'investissement.
 ## Conduite d'un essai
 
 1. Pousser le code sur la branche `lancer/essais-1`. Les lectures arrivent sur la branche `resultats/lot-1`. Pour un lot 2, le dossier `essais/lot-1` doit déjà être dans le code.
-2. Brice remplit `feuille_brice.csv` sans ouvrir les lectures. Elle est enregistrée sous `essais/lot-1/notes_brice.csv`, dans un commit.
+2. Le correcteur remplit `feuille_brice.csv` sans ouvrir les lectures. Elle est enregistrée dans un commit, sous son nom : `notes_brice.csv` ou `notes_claude.csv`.
 3. `python -m lecteur mesurer --lot 1`
 4. Si un modèle est retenu : `liste`, puis `geler`, puis la branche `lancer/gel` pour garder une copie du modèle.
 

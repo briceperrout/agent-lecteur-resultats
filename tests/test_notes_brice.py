@@ -112,3 +112,22 @@ def test_un_modele_en_defaut_n_empeche_pas_de_mesurer_l_autre(projet, defaut, mo
     m = json.loads((d / "mesures.json").read_text())
     assert m["choix"] == "gemma" and m["modeles"]["qwen"]["reussi"] is False and motif in m["modeles"]["qwen"]["motif"]
     assert motif in (d / "mesures.md").read_text()
+
+
+def test_le_correcteur_est_nomme_dans_les_mesures(projet):
+    """Si quelqu'un d'autre que Brice a noté, le résultat le dit."""
+    d, enregistrer = projet
+    (d / "notes_brice.csv").rename(d / "notes_claude.csv")
+    enregistrer()
+    mesurer()
+    assert json.loads((d / "mesures.json").read_text())["correcteur"] == "claude"
+    ecrit = (d / "mesures.md").read_text()
+    assert "Accord avec Claude" in ecrit and "Brice" not in ecrit
+
+
+def test_un_seul_correcteur_par_lot(projet):
+    d, enregistrer = projet
+    (d / "notes_claude.csv").write_text((d / "notes_brice.csv").read_text())
+    enregistrer()
+    with pytest.raises(Alerte, match="une seule feuille"):
+        mesurer()

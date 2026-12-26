@@ -148,9 +148,8 @@ def _enregistre(fichier: Path) -> bool:
 
 def _mesurer(a: argparse.Namespace) -> None:
     dossier = _dossier_du_lot(a.lot)
-    notes = dossier / "notes_brice.csv"
-    if not notes.exists() or not _enregistre(notes):
-        raise Alerte("enregistre d'abord les notes de Brice dans un commit : elles doivent être fixées avant toute comparaison")
+    if not _enregistre(essais.feuille_notee(dossier)):
+        raise Alerte("enregistre d'abord les notes du correcteur dans un commit : elles doivent être fixées avant toute comparaison")
     resultat = essais.mesurer_lot(dossier)
     (dossier / "mesures.json").write_text(json.dumps(resultat, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
     texte = essais.tableau(resultat)
