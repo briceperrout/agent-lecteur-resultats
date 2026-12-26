@@ -14,3 +14,5 @@
 | Align | 0 conformes aux précédentes | 0 volume +6,6 %, dépenses des clients plus faibles | +1 hausse, aidée par la comparaison | +1 forte hausse, cause passagère | -1 réduction d'effectifs | +1 |
 | Cooper | 0 mises à jour, sans comparaison | -1 stocks réduits, effet attendu au prochain trimestre | -1 gain fiscal de 307 M$ | +1 de 17 % à 21 %, cause passagère | -2 litige, 274 M$ en neuf mois | -3 |
 | DaVita | +1 bas de fourchette relevé | 0 traitements +0,4 % | +1 hausse, trésorerie en baisse | -1 de 14,8 % à 14,0 % | -2 dépréciation de 62 M$ en Chine | -1 |
+
+**Vérification de Brice, le 26 décembre 2026, avant tout résultat :** d'accord avec deux notes choisies par Claude, UPS (mauvaises nouvelles, -2) et Cooper (qualité du bénéfice, -1). Les 48 autres n'ont pas été vérifiées par un humain.
