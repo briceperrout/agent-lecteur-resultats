@@ -6,7 +6,7 @@ import pytest
 from lecteur import Alerte, Panne
 from lecteur.consigne import CRITERES, ORDRES
 from lecteur.extraction import empreinte
-from lecteur.lecture import Lecture, lire, lire_officiel
+from lecteur.lecture import Lecture, lire, lire_officiel, rejouer
 from lecteur.modele import Reponse
 from lecteur.sec import NEW_YORK, Communique
 
@@ -94,3 +94,16 @@ def test_ligne_archivee_relue_a_l_identique_et_sans_texte_complet():
     ligne = r.en_ligne()
     assert "\n" not in ligne and "secret-du-texte" not in ligne
     assert Lecture.depuis_ligne(ligne) == r
+
+
+def test_rejouer_sans_le_modele(monkeypatch):
+    s = FauxServeur(reponse(ORDRES[0]))
+    s.reglages = {"limite_texte": 20}
+    r = Lecture.depuis_ligne(lire(C, TEXTE, s, "qwen").en_ligne())
+    assert rejouer(r, TEXTE) is None
+    assert rejouer(r, TEXTE + "x") == "le texte extrait a changé"
+    monkeypatch.setattr("lecteur.lecture.grammaire", lambda o: "autre")
+    assert rejouer(r, TEXTE) == "la question posée au modèle a changé"
+    monkeypatch.undo()
+    monkeypatch.setattr("lecteur.lecture.controler", lambda *a: [])
+    assert rejouer(r, TEXTE) == "les notes ont changé"

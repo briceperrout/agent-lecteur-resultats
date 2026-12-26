@@ -1,6 +1,7 @@
 """Commandes : python -m lecteur <commande>."""
 
 import argparse
+import csv
 import json
 import os
 import subprocess
@@ -8,7 +9,7 @@ import sys
 from datetime import date
 from pathlib import Path
 
-from lecteur import RACINE, Alerte, Panne, essais, extraction, lecture, modele, reconnaissance, reglages, sec
+from lecteur import RACINE, Alerte, Panne, essais, extraction, gel, lecture, modele, reconnaissance, reglages, sec
 
 CACHE = RACINE / "cache"
 LISTE_ESSAI = RACINE / "donnees/entreprises_essai.csv"
@@ -38,6 +39,19 @@ def _analyseur() -> argparse.ArgumentParser:
     ti.add_argument("--lot", type=int, required=True)
     me = commandes.add_parser("mesurer", help="mesurer un lot d'essai et choisir le modèle")
     me.add_argument("--lot", type=int, required=True)
+    ls = commandes.add_parser("liste", help="composer la liste d'entreprises à geler")
+    ls.add_argument("--constituants", type=Path, required=True, help="composition du S&P 500 : Symbol, Security, CIK")
+    ls.add_argument("--tailles", type=Path, required=True, help="valeurs en bourse : cik, cap")
+    ge = commandes.add_parser("geler", help="geler les règles, une seule fois")
+    ge.add_argument("--modele", required=True)
+    commandes.add_parser("verifier", help="vérifier que rien de gelé n'a changé")
+    re = commandes.add_parser("reparer", help="accepter un changement de code qui ne change aucune note")
+    re.add_argument("--fichiers", nargs="+", required=True)
+    re.add_argument("--motif", required=True)
+    co = commandes.add_parser("fichiers", help="télécharger le modèle et son programme, puis vérifier leurs empreintes")
+    co.add_argument("--modele", required=True)
+    co.add_argument("--dossier", type=Path, required=True)
+    co.add_argument("--copie-seule", action="store_true", help="n'utiliser que la copie gardée avec le projet")
     return a
 
 
@@ -130,13 +144,39 @@ def _mesurer(a: argparse.Namespace) -> None:
     print(texte)
 
 
+def _liste(a: argparse.Namespace) -> None:
+    with open(a.tailles, encoding="utf-8", newline="") as f:
+        tailles = {int(x["cik"]): float(x["cap"]) for x in csv.DictReader(f)}
+    contenu = gel.composer_liste(a.constituants.read_text(encoding="utf-8"), tailles)
+    (RACINE / "gel/entreprises.csv").write_text(contenu, encoding="utf-8")
+    print(f"{len(contenu.splitlines()) - 1} entreprises")
+
+
+def _verifier(a: argparse.Namespace) -> None:
+    if ecarts := gel.verifier(RACINE):
+        raise Alerte("le gel n'est pas respecté\n" + "\n".join(ecarts))
+    print("Rien de gelé n'a changé." if (RACINE / gel.REGISTRE).exists() else "Le gel n'a pas encore eu lieu.")
+
+
+def _fichiers(a: argparse.Namespace) -> None:
+    for f in (modele.obtenir(a.modele, a.dossier, a.copie_seule), modele.programme(a.dossier, copie_seule=a.copie_seule)):
+        print(f.name, "vérifié")
+
+
+COMMANDES = {
+    "reconnaissance": _reconnaissance, "lire": _lire, "tirer": _tirer, "mesurer": _mesurer, "liste": _liste, "verifier": _verifier, "fichiers": _fichiers,
+    "geler": lambda a: gel.geler(RACINE, a.modele),
+    "reparer": lambda a: gel.reparer(RACINE, a.fichiers, a.motif, os.environ.get("SEC_CONTACT", "")),
+}
+
+
 def principal(arguments: list[str] | None = None) -> int:
     analyseur = _analyseur()
     a = analyseur.parse_args(arguments)
     if a.commande is None:
         analyseur.print_help(sys.stderr)
         return 2
-    {"reconnaissance": _reconnaissance, "lire": _lire, "tirer": _tirer, "mesurer": _mesurer}[a.commande](a)
+    COMMANDES[a.commande](a)
     return 0
 
 

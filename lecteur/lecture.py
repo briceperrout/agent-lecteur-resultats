@@ -18,6 +18,8 @@ class Lecture:
     ordre: int  # rang dans ORDRES
     empreinte: str  # du texte complet, avant la coupe
     coupe: bool
+    donnes: int  # caractères donnés au modèle
+    question: str  # empreinte de la consigne et du format, tels qu'envoyés
     notes: list[Note]
     total: float
     reponse: str  # telle que le modèle l'a donnée
@@ -48,11 +50,25 @@ def lire(communique: Communique, texte: str, serveur, modele: str, ordre: int = 
     """Une seule lecture. Une citation fausse est signalée dans les notes, pas corrigée."""
     donne, coupe = couper(neutraliser(texte), serveur.reglages["limite_texte"], serveur.compter)
     criteres = ORDRES[ordre]
-    r = serveur.demander(consigne(donne, criteres), grammaire(criteres))
+    question, format_impose = consigne(donne, criteres), grammaire(criteres)
+    r = serveur.demander(question, format_impose)
     if len(r.probabilites) != len(criteres):
         raise Alerte("réponse incomplète : une note manque")
     notes = controler(r.texte, dict(zip(criteres, r.probabilites, strict=True)), donne, criteres)
-    return Lecture(communique, modele, ordre, empreinte(texte), coupe, notes, total(notes), r.texte, r.probabilites, r.secondes)
+    return Lecture(communique, modele, ordre, empreinte(texte), coupe, len(donne), empreinte(question + format_impose),
+                   notes, total(notes), r.texte, r.probabilites, r.secondes)
+
+
+def rejouer(lecture: Lecture, texte: str) -> str | None:
+    """Refaire, sans le modèle, tout ce qui entoure sa réponse archivée. Renvoie l'écart trouvé, ou rien."""
+    if empreinte(texte) != lecture.empreinte:
+        return "le texte extrait a changé"
+    donne, criteres = neutraliser(texte)[:lecture.donnes], ORDRES[lecture.ordre]
+    if empreinte(consigne(donne, criteres) + grammaire(criteres)) != lecture.question:
+        return "la question posée au modèle a changé"
+    if controler(lecture.reponse, dict(zip(criteres, lecture.probabilites, strict=True)), donne, criteres) != lecture.notes:
+        return "les notes ont changé"
+    return None
 
 
 def lire_officiel(communique: Communique, texte: str, serveur, modele: str) -> Lecture:

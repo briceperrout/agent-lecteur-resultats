@@ -6,8 +6,9 @@ import time
 from pathlib import Path
 
 import pytest
+import requests
 
-from lecteur import Alerte, modele, reglages
+from lecteur import Alerte, Panne, modele, reglages
 
 FAUX = Path(__file__).parent / "faux_llama.py"
 
@@ -87,7 +88,7 @@ def test_telechargement_verifie_puis_garde(tmp_path, source, monkeypatch):
 
 def test_empreinte_differente(tmp_path, source, monkeypatch):
     monkeypatch.setattr(modele, "modele_config", lambda nom: {"depot": "a/b", "revision": "r", "fichier": "m.gguf", "sha256": "0" * 64})
-    source([b"faux"])
+    source([b"faux", modele.Absent()])
     with pytest.raises(Alerte, match="empreinte"):
         modele.obtenir("qwen", tmp_path)
     assert list(tmp_path.iterdir()) == []
@@ -117,3 +118,32 @@ def test_une_seule_famille_de_processeur(tmp_path, source, monkeypatch):
     assert sorted(f.name for f in dossier.iterdir()) == ["libggml-base.so", "libggml-cpu-haswell.so", "llama-server"]
     with pytest.raises(Alerte, match="processeur"):
         modele.programme(tmp_path, "inconnu")
+
+
+def test_copie_de_secours_en_morceaux(tmp_path, source, monkeypatch):
+    config = {"depot": "a/b", "revision": "r", "fichier": "m.gguf", "sha256": hashlib.sha256(b"poids").hexdigest()}
+    monkeypatch.setattr(modele, "modele_config", lambda nom: config)
+    demandes = source([requests.ConnectionError(), b"poi", b"ds", modele.Absent()])
+    assert modele.obtenir("qwen", tmp_path).read_bytes() == b"poids"
+    assert [d.rsplit("/", 1)[1] for d in demandes] == ["m.gguf", "m.gguf.00", "m.gguf.01", "m.gguf.02"]
+
+
+def test_empreinte_fausse_a_l_origine_puis_bonne_copie(tmp_path, source, monkeypatch):
+    monkeypatch.setattr(modele, "modele_config", lambda nom: {"depot": "a/b", "revision": "r", "fichier": "m.gguf", "sha256": hashlib.sha256(b"poids").hexdigest()})
+    source([b"autre", b"poids", modele.Absent()])
+    assert modele.obtenir("qwen", tmp_path).read_bytes() == b"poids"
+
+
+def test_aucune_source(tmp_path, source, monkeypatch):
+    monkeypatch.setattr(modele, "modele_config", lambda nom: {"depot": "a/b", "revision": "r", "fichier": "m.gguf", "sha256": "0" * 64})
+    source([requests.ConnectionError("x"), modele.Absent()])
+    with pytest.raises(Panne, match="m.gguf"):
+        modele.obtenir("qwen", tmp_path)
+    assert list(tmp_path.iterdir()) == []
+
+
+def test_copie_seule(tmp_path, source, monkeypatch):
+    monkeypatch.setattr(modele, "modele_config", lambda nom: {"depot": "a/b", "revision": "r", "fichier": "m.gguf", "sha256": hashlib.sha256(b"poids").hexdigest()})
+    demandes = source([b"poids", modele.Absent()])
+    modele.obtenir("qwen", tmp_path, copie_seule=True)
+    assert "releases/download/gel/m.gguf.00" in demandes[0]

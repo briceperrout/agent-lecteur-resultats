@@ -10,6 +10,7 @@ import tempfile
 import time
 from collections.abc import Iterator
 from dataclasses import dataclass
+from itertools import count
 from pathlib import Path
 
 import requests
@@ -17,6 +18,7 @@ import yaml
 
 from lecteur import RACINE, Alerte, Panne, modele_config
 
+COPIE = "https://github.com/briceperrout/agent-lecteur-resultats/releases/download/gel"
 DEMARRAGE = 600  # secondes laissées au modèle pour se charger
 ATTENTE = 3 * 3600  # secondes au plus pour une réponse
 NOTES = {str(n): n for n in range(1, 6)}
@@ -33,10 +35,27 @@ def llama_config() -> dict:
     return yaml.safe_load((RACINE / "llama.yaml").read_text(encoding="utf-8"))
 
 
+class Absent(requests.RequestException):
+    """Le fichier demandé n'existe pas à cette adresse."""
+
+
 def _flux(url: str) -> Iterator[bytes]:
     with requests.get(url, stream=True, timeout=120) as r:
+        if r.status_code == 404:
+            raise Absent
         r.raise_for_status()
         yield from r.iter_content(1 << 20)
+
+
+def _flux_copie(nom: str) -> Iterator[bytes]:
+    """Copie gardée avec le projet, coupée en morceaux nom.00, nom.01, etc."""
+    for i in count():
+        try:
+            yield from _flux(f"{COPIE}/{nom}.{i:02d}")
+        except Absent:
+            if i == 0:
+                raise
+            return
 
 
 def empreinte(chemin: Path) -> str:
@@ -44,38 +63,44 @@ def empreinte(chemin: Path) -> str:
         return hashlib.file_digest(f, "sha256").hexdigest()
 
 
-def _telecharger(url: str, cible: Path, sha256: str) -> Path:
+def _telecharger(url: str, cible: Path, sha256: str, copie_seule: bool = False) -> Path:
+    """L'origine d'abord, puis la copie du projet. Seul un fichier à la bonne empreinte est gardé."""
     if cible.exists() and empreinte(cible) == sha256:
         return cible
     cible.parent.mkdir(parents=True, exist_ok=True)
     partiel = cible.with_name(cible.name + ".partiel")
-    try:
-        with open(partiel, "wb") as f:
-            for morceau in _flux(url):
-                f.write(morceau)
-        if (obtenue := empreinte(partiel)) != sha256:
-            raise Alerte(f"empreinte inattendue pour {cible.name} : {obtenue}")
-        partiel.replace(cible)
-    except requests.RequestException as e:
-        raise Panne(f"téléchargement impossible : {cible.name} ({type(e).__name__})") from None
-    finally:
-        partiel.unlink(missing_ok=True)
-    return cible
+    sources = [] if copie_seule else [("origine", lambda: _flux(url))]
+    motifs = []
+    for nom, flux in [*sources, ("copie", lambda: _flux_copie(cible.name))]:
+        try:
+            with open(partiel, "wb") as f:
+                for morceau in flux():
+                    f.write(morceau)
+            if (obtenue := empreinte(partiel)) == sha256:
+                partiel.replace(cible)
+                return cible
+            motifs.append(f"{nom} : empreinte inattendue {obtenue[:12]}")
+        except requests.RequestException as e:
+            motifs.append(f"{nom} : {type(e).__name__}")
+        finally:
+            partiel.unlink(missing_ok=True)
+    raise Panne(f"téléchargement impossible de {cible.name} ({' ; '.join(motifs)})")
 
 
-def obtenir(nom: str, dossier: Path) -> Path:
+def obtenir(nom: str, dossier: Path, copie_seule: bool = False) -> Path:
     c = modele_config(nom)
-    return _telecharger(f"https://huggingface.co/{c['depot']}/resolve/{c['revision']}/{c['fichier']}", dossier / c["fichier"], c["sha256"])
+    url = f"https://huggingface.co/{c['depot']}/resolve/{c['revision']}/{c['fichier']}"
+    return _telecharger(url, dossier / c["fichier"], c["sha256"], copie_seule)
 
 
-def programme(dossier: Path, processeur: str | None = None) -> Path:
+def programme(dossier: Path, processeur: str | None = None, copie_seule: bool = False) -> Path:
     """Chemin de llama-server, dans la version fixée par llama.yaml.
 
     `auto` laisse chaque machine prendre ses instructions les plus rapides. Un nom, comme `haswell`, impose les mêmes partout.
     """
     c = llama_config()
     processeur = processeur or c["processeur"]
-    archive = _telecharger(c["adresse"], dossier / f"llama-{c['version']}.tar.gz", c["sha256"])
+    archive = _telecharger(c["adresse"], dossier / f"llama-{c['version']}.tar.gz", c["sha256"], copie_seule)
     with tarfile.open(archive) as t:
         t.extractall(dossier, filter="data")
     racine = dossier / f"llama-{c['version']}"

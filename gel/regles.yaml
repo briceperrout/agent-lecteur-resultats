@@ -1,0 +1,13 @@
+# Règles du test, validées par Brice le 26 décembre 2026. Voir les parties 7, 9 et 10 de la spec.
+decisions: [2027-02-26, 2027-05-28, 2027-08-31, 2027-11-30, 2028-02-29, 2028-05-31,
+            2028-08-31, 2028-11-30, 2029-02-28, 2029-05-31, 2029-08-31, 2029-11-30]
+fin: 2030-02-28
+communiques: {formulaire: 8-K, rubrique: "2.02", depuis: decision_precedente, premiere_fois_depuis: gel, jusqu_a: veille_de_la_decision}
+portefeuille: {nombre: 10, poids: 0.10, maintien: aucun, execution: cloture_du_jour, egalite: rang_taille}
+minimum_notees: 300
+si_minimum_non_atteint: {ensuite: garder_les_positions, premiere_fois: sp500}
+frais: 0.001
+temoins: {sp500: true, tirages: {nombre: 1000, a_battre: 900, graine: 20270112}, sans_llm: cro_ca_q}
+verdicts:
+  lecture_utile: {saisons_positives: 9, sur: 12, mesure: spearman, moyenne_superieure_a: sans_llm}
+  portefeuille_prometteur: [bat_sp500, bat_tirages, bat_sans_llm]

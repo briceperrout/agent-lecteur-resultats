@@ -1,0 +1,37 @@
+# Après le gel : garder avec le projet une copie du modèle retenu et de son programme, puis vérifier qu'elle suffit.
+# Lancement : pousser le code gelé sur la branche lancer/gel.
+name: gel
+on:
+  push:
+    branches: ["lancer/gel"]
+permissions:
+  contents: read
+jobs:
+  copie:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install -q -e . -c contraintes.txt
+      - run: python -m lecteur verifier && test -f gel/empreintes.json
+      - run: |
+          MODELE="$(python -c 'import yaml; print(yaml.safe_load(open("gel/modele.yaml"))["nom"])')"
+          FICHIER="$(python -c 'import yaml; print(yaml.safe_load(open("gel/modele.yaml"))["fichier"])')"
+          python -m lecteur fichiers --modele "$MODELE" --dossier originaux
+          mkdir copie
+          split -d -b 1900M "originaux/$FICHIER" "copie/$FICHIER."
+          for a in originaux/llama-*.tar.gz; do cp "$a" "copie/$(basename "$a").00"; done
+          cp originaux/llama-*/LICENSE copie/LICENSE-llama.cpp.txt
+          curl -fsSL https://www.apache.org/licenses/LICENSE-2.0.txt -o copie/LICENSE-modele-Apache-2.0.txt
+          rm -rf originaux
+          gh release create gel --target "$GITHUB_SHA" --title "Fichiers gelés" --notes "Copie de secours du modèle et de llama.cpp, sans aucune modification. Origine et empreintes : gel/modele.yaml et llama.yaml."
+          for f in copie/*; do gh release upload gel "$f"; done
+          rm -rf copie
+          python -m lecteur fichiers --modele "$MODELE" --dossier depuis-la-copie --copie-seule
+        env:
+          GH_TOKEN: ${{ github.token }}
