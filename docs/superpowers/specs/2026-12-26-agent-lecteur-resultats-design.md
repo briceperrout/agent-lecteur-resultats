@@ -1,0 +1,218 @@
+# Agent lecteur de résultats : spec
+
+Rédigée le 26 décembre 2026. **Statut : à valider par Brice.** Aucun code avant la validation de la spec, puis du plan.
+
+Repères : **[Brice]** = décidé par Brice. **[Proposé]** = choix de Claude, à corriger si besoin. Le reste vient du brief.
+
+## 1. But
+
+Un modèle de langage lit les communiqués de résultats trimestriels du S&P 500, les note avec une grille figée et les classe. Les 10 mieux notés forment un portefeuille fictif.
+
+**La question : cette lecture apporte-t-elle quelque chose qu'un calcul simple ou le hasard n'apportent pas ?**
+
+**Hors périmètre :** ordres réels, connexion à un courtier, conseil d'achat, entraînement d'un modèle, recherche sur le web par le modèle.
+
+**Ce qui serait un échec, même si l'outil tourne :** une note inventée pour combler un trou, une citation fausse acceptée, une grille modifiée après avoir vu les résultats, ou un test sur le passé présenté comme une preuve.
+
+## 2. La règle qui commande tout
+
+Le modèle peut connaître, par son entraînement, ce qu'une action a fait après un ancien rapport. **Un test sur le passé ne prouve donc rien.** Seules comptent les décisions prises après le gel, sur des communiqués publiés après le gel.
+
+**Figés et datés au gel**, avec leur empreinte : fichier du modèle, logiciel qui le fait tourner et ses réglages, consigne, grille, règle d'extraction du texte, liste des entreprises, dates de décision, règle de portefeuille, critères de verdict.
+
+- Changer un de ces éléments crée une **nouvelle stratégie**, avec une nouvelle date de départ. L'ancienne reste visible.
+- Réparer une panne technique est permis si les notes déjà données ne changent pas. La réparation est écrite dans le journal, avec sa date et son motif. **[Proposé]**
+
+## 3. Décisions de cadrage
+
+| Sujet | Choix | Écarté |
+|---|---|---|
+| Modèle **[Brice]** | ouvert, figé, 0 €, sur les machines gratuites de GitHub | API payante, Mac de 8 Go, agents Claude |
+| Document **[Brice]** | le communiqué de résultats seul | extraits ou totalité des rapports 10-Q et 10-K |
+| Entreprises **[Brice]** | tout le S&P 500 | 100 ou 200 tirées au sort |
+| Grille **[Brice]** | 5 critères à poids égal | ton, note globale |
+| Départ **[Brice]** | gel le 12 janvier 2027, première décision fin février | gel en avril, décision fin mai |
+| Suivi **[Brice]** | le juge lit les positions | suivi séparé |
+| Verdict **[Brice]** | deux verdicts séparés | un seul verdict |
+
+Deux idées sont gardées pour plus tard, chacune comme une stratégie à part : « Claude du moment avec la même grille », et la lecture des risques dans les rapports officiels.
+
+## 4. Entreprises et documents
+
+- **Liste :** composition du S&P 500 au jour du gel, archivée avec sa source. Aucun ajout ensuite. Une entreprise rachetée ou retirée de la cote sort de la liste. **[Proposé]**
+- **Une société, une ligne :** si elle a plusieurs classes d'actions, on garde celle que le juge retient. **[Proposé]**
+- **Document :** la pièce jointe 99.1 du dernier 8-K portant la rubrique 2.02 (résultats). Si la 99.1 manque, la première pièce de type 99. Sinon, alerte. **[Proposé]**
+- **Source :** SEC EDGAR, gratuit, avec la date et l'heure de dépôt. Un contact doit être déclaré.
+- **Période :** pour chaque décision, le dernier communiqué déposé depuis la décision précédente. Pour la première, depuis le gel. **[Proposé]**
+- **Longueur :** le texte est lu depuis le début, jusqu'à une limite fixée pendant les essais puis gelée. Un texte coupé est signalé. **[Proposé]**
+
+## 5. La grille
+
+Chaque critère reçoit une note de -2 à +2. **[Brice]**
+
+| Critère | -2 | 0 | +2 |
+|---|---|---|---|
+| Prévisions de la direction | nettement abaissées | maintenues, ou non dit | nettement relevées |
+| Demande à venir | ralentissement net annoncé | stable, ou non dit | accélération nette, commandes en forte hausse |
+| Qualité du bénéfice | surtout dû à un gain exceptionnel, ou masqué par des ajustements | mélange, ou non dit | vient clairement de l'activité |
+| Marges | baisse nette, cause durable | stables, ou non dit | hausse nette, cause durable |
+| Mauvaises nouvelles | grave : dépréciation, litige ou perte de client importants | mineure, ou non dit | le texte annonce la fin d'un problème important |
+
+-1 et +1 sont les cas intermédiaires. Les définitions exactes, avec un exemple pour chaque note, sont rédigées dans le plan et validées avant les essais.
+
+- **Une citation par note :** au moins 5 mots, recopiés du communiqué. Seul « non dit » n'en demande pas.
+- **Ce que la grille ne mesure pas, volontairement :** la croissance des ventes, déjà mesurée par le témoin sans LLM, et le ton, presque toujours optimiste.
+- **Total :** somme des 5 notes, de -10 à +10.
+- **Égalités :** le total utilise la moyenne des notes possibles, pondérée par la probabilité que le modèle donne à chacune. Un modèle qui hésite entre +1 et +2 obtient par exemple 1,6. S'il reste une égalité, la plus grosse valeur en bourse passe devant, comme dans le juge. **[Proposé]**
+
+## 6. De la lecture à la note
+
+1. Repérer les nouveaux communiqués, chaque nuit.
+2. Extraire le texte et calculer son empreinte.
+3. Une seule question au modèle par communiqué. Réponse dans un format imposé : cinq notes, cinq citations, cinq justifications courtes.
+4. **Vérifier que chaque citation figure dans le texte.** Seuls les espaces, les guillemets et les tirets peuvent différer.
+5. Si une citation est fausse : une seule nouvelle lecture, avec un second ordre des critères, lui aussi gelé. Si elle échoue encore, l'entreprise est écartée pour la saison, avec une alerte. **[Proposé]**
+6. Archiver, sans jamais réécrire : lien SEC, date de dépôt, empreinte du texte, consigne, réponse brute, notes, citations.
+
+Le communiqué complet n'est pas copié dans le dépôt public. L'empreinte permet de vérifier que le texte de la SEC n'a pas changé. **[Proposé]**
+
+Le texte d'un communiqué est une donnée, jamais une consigne. Le modèle n'a accès ni au web, ni à des outils.
+
+## 7. Le portefeuille
+
+- **Décisions :** dernier jour de bourse de février, mai, août et novembre. Première : 26 février 2027. Douzième : fin novembre 2029.
+- **Date limite :** communiqués déposés au plus tard la veille de ce jour. **[Proposé]**
+- **Exécution :** à la clôture du jour de décision, comme dans le juge. Le brief proposait la clôture suivante. L'information du jour même reste exclue dans les deux cas. **[Proposé]**
+- **Preuve de date :** les positions sont publiées sur GitHub avant cette clôture. Si elles arrivent plus tard, elles s'appliquent à la clôture suivante, avec une alerte. **[Proposé]**
+- **Contenu :** les 10 meilleurs totaux, 10 % chacun, sans règle de maintien. **[Proposé]** pour le maintien.
+- **Trop peu de notes :** sous 300 entreprises notées, les anciennes positions sont conservées, avec une alerte. À la première décision, le portefeuille reste alors en S&P 500. **[Proposé]**
+- **Fichier de positions :** `date_decision, ticker, poids`. C'est le seul fichier utilisé pour calculer le portefeuille. Un second fichier publie toutes les notes de la saison, pour la mesure sur les 500.
+
+## 8. Les essais avant le gel
+
+Les communiqués d'essai viennent de la saison de novembre 2026. Ils servent à régler le code et la consigne, jamais à mesurer une performance.
+
+**Seuils fixés le 26 décembre 2026, avant tout essai [Brice] :**
+
+| Essai | Réussi si |
+|---|---|
+| Citations | au moins 95 % sont exactes à la première lecture |
+| Stabilité : 20 rapports, lus 5 fois avec un ordre des critères différent | corrélation moyenne de rang entre deux lectures d'au moins 0,8 |
+| Accord avec Brice : 10 rapports | même sens au moins 8 fois sur 10 |
+
+- **Même sens :** totaux tous deux au-dessus de +1, tous deux sous -1, ou tous deux entre les deux. **[Proposé]**
+- Brice note ses 10 rapports **avant** de voir les notes du modèle.
+- Les 20 rapports sont tirés au sort avec une graine fixe. Les 10 premiers sont ceux de Brice. **[Proposé]**
+- Si la consigne est corrigée après un échec, l'essai suivant utilise **20 nouveaux rapports**. Sinon, on réglerait la grille sur les réponses déjà vues. Pour l'accord avec Brice, cela lui demande de noter 10 nouveaux rapports. **[Proposé]**
+
+**Deux modèles essayés :** Qwen3.5-9B et Gemma 4 12B, tous deux sous licence Apache 2.0. On garde celui qui passe les trois essais avec la meilleure stabilité.
+
+**Temps :** si un communiqué demande plus d'une heure en moyenne, on passe à 200 entreprises tirées au sort. **[Proposé]**
+
+**Si les essais échouent :** corrections possibles jusqu'au 22 janvier 2027. Ensuite, le départ passe à fin mai. **[Brice]**
+
+## 9. Les témoins
+
+1. **Le S&P 500.**
+2. **1 000 portefeuilles de 10 actions** tirés au sort parmi les entreprises notées à cette décision, avec les mêmes dates, les mêmes frais et autant de remplacements que le vrai portefeuille.
+3. **Le classement sans LLM** : le score « surprise sur les ventes » du juge, sans aucun changement, sur les mêmes entreprises notées. Les 10 meilleures, aux mêmes dates et avec les mêmes frais. Au 22 décembre 2026, ce score existe pour 481 des 500 plus grandes sociétés du juge. **[Proposé]**
+
+Frais : 0,10 % de chaque montant échangé, comme les autres stratégies d'actions du juge.
+
+## 10. Les verdicts
+
+« Trop tôt » avant la fin de la 12e période, fin février 2030.
+
+**La lecture est utile** si les deux conditions sont remplies **[Brice]** :
+
+- la corrélation de rang entre les notes et les rendements jusqu'à la décision suivante est positive dans au moins 9 saisons sur 12. Le hasard seul y arrive dans 7,3 % des cas ;
+- sa moyenne sur les 12 saisons dépasse celle du score sans LLM, calculée sur les mêmes entreprises.
+
+**Le portefeuille est prometteur** s'il bat les trois témoins **[Brice]** : le S&P 500, au moins 900 des 1 000 tirages, et le portefeuille sans LLM.
+
+- Sinon, l'affichage est « non démontré ». « Prometteur » n'est pas une preuve.
+- Une saison sans décision valable ne compte pas comme réussie. Elle reste dans les 12. **[Proposé]**
+
+## 11. Lien avec le juge
+
+Le juge n'est pas modifié avant le gel. **[Brice]** L'ajout se fait en février 2027, sur une branche à part, fusionnée seulement avec l'accord de Brice.
+
+**Ce que le juge doit apprendre à faire :** lire une stratégie extérieure, avec sa propre date de départ, ses tirages dans sa propre liste, son témoin sans LLM et ses deux verdicts.
+
+**Protections**
+
+- La lecture va dans un seul sens. Le juge, privé, lit le dépôt public. L'agent n'a aucun accès au juge.
+- Fichier absent, incomplet ou incohérent : alerte dans le mail, et les 14 stratégies continuent.
+- Un test vérifie que les chiffres des 14 stratégies restent identiques.
+- Le juge garde une copie de ce qu'il a lu, avec son empreinte. Une position passée qui change est signalée.
+
+## 12. Construction
+
+**Approches examinées**
+
+- **A. Tâches GitHub programmées, retenue :** chaque nuit, les nouveaux communiqués sont répartis sur 20 machines au plus. Gratuit et sans Mac allumé.
+- **B. Reprendre `ai-hedge-fund` :** des agents qui discutent entre eux coûtent plus de temps et rendent les notes moins stables.
+- **C. Un script lancé sur le Mac :** 8 Go limitent la taille du modèle, et le Mac doit rester allumé.
+
+| Partie | Rôle |
+|---|---|
+| Collecte | trouver les communiqués, extraire le texte |
+| Lecture | faire tourner le modèle figé |
+| Contrôle | vérifier le format et les citations |
+| Classement | total, 10 meilleures, positions |
+| Gel | empreintes, refus de tourner si un élément figé a changé |
+| Journal | notes, positions, alertes, réparations, en ajout seul |
+
+**Limites connues, à respecter**
+
+- Machine gratuite d'un dépôt public : 4 processeurs, 16 Go de mémoire, 14 Go de disque, 6 heures par tâche, 20 tâches à la fois. Pas de carte graphique.
+- GitHub arrête les tâches programmées d'un dépôt public après 60 jours sans activité. Le journal de chaque nuit suffit à l'éviter, même sans nouveau communiqué. **[Proposé]**
+- Le fichier du modèle peut disparaître de Hugging Face. Une copie est gardée avec le projet, et son empreinte est vérifiée à chaque lancement. **[Proposé]**
+
+**Sécurité :** le dépôt est public. Le contact SEC est un secret GitHub, jamais écrit dans le code, le journal ou les messages d'erreur. Aucun autre secret n'est nécessaire.
+
+## 13. Résultat livré
+
+- **Dans le dépôt public :** les notes, les citations, les positions et les alertes de chaque saison.
+- **Dans le mail mensuel du juge :** une fiche pour l'agent, avec sa courbe, ses témoins, ses deux verdicts et le nombre d'entreprises notées ou écartées.
+
+Mention obligatoire : « Portefeuille fictif, pas un conseil d'investissement. »
+
+## 14. Étapes
+
+| Étape | Date | Réussie si |
+|---|---|---|
+| 1. Collecte | avant le 3 janvier 2027 | les 20 communiqués d'essai sont lus, avec leur heure de dépôt |
+| 2. Lecture et contrôle | avant le 3 janvier | une citation inventée exprès est refusée, et le temps par communiqué est mesuré |
+| 3. Essais | du 3 au 10 janvier | les trois seuils de la partie 8 sont atteints |
+| 4. Gel | 12 janvier, 22 au plus tard | toutes les empreintes sont enregistrées et publiées |
+| 5. Automatisation | avant mi-février | une nuit complète tourne seule, et relancer deux fois ne change rien |
+| 6. Branchement au juge | avant le 26 février | les 14 stratégies sont inchangées, et un fichier faux n'arrête rien |
+| 7. Première décision | 26 février 2027 | positions publiées avant la clôture |
+
+**Ce que demande le départ rapide :** il n'y a pas de répétition générale. Un défaut de la grille découvert en février obligera à créer une nouvelle stratégie.
+
+## 15. À fournir par Brice
+
+1. La création d'un dépôt GitHub **public** `agent-lecteur-resultats`, et l'accès pour la session qui construit.
+2. Le secret `SEC_CONTACT` dans ce dépôt.
+3. Entre le 3 et le 10 janvier : 10 communiqués notés à la main, soit 1 à 2 heures.
+4. Son accord pour le gel, puis pour la fusion dans le juge.
+
+## 16. Pas encore vérifié
+
+- Le temps de lecture d'un communiqué sur une machine GitHub. Estimation : environ 6 minutes.
+- La qualité de lecture des deux modèles sur ces textes.
+- La part des entreprises dont le communiqué se trouve bien en pièce 99.1.
+- L'accès à la SEC depuis GitHub. La session de travail, elle, n'y a pas accès.
+
+## 17. Laissé au constructeur
+
+Noms internes, format des fichiers, logiciel exact pour faire tourner le modèle, façon de répartir les lectures, organisation des tests.
+
+## Sources consultées
+
+- Machines GitHub : https://superci.dev/blog/github-actions-limits et https://docs.github.com/en/actions/reference/usage-limits-billing-and-administration
+- Modèles : https://huggingface.co/unsloth/Qwen3.5-9B-GGUF et https://huggingface.co/unsloth/gemma-4-12b-it-GGUF
+- Communiqués et rubrique 2.02 : https://sec-api.io/resources/form-8-k-item-2-02-exhibit-99-earnings-announcements-explained-how-to-get-the-data
+- Spec du juge : dépôt `juge-de-strategies`, `docs/superpowers/specs/2026-12-25-juge-de-strategies-design.md`
