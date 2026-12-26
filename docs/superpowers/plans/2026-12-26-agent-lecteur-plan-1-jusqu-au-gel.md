@@ -179,7 +179,7 @@ Le modèle répond avec une note de **1 à 5**, soit un seul caractère, ce qui 
 - [ ] **Step 1: Tests**
   - citation exacte acceptée ; acceptée aussi si seuls changent les espaces, les guillemets courbes ou les tirets longs
   - refusée si un chiffre, une majuscule ou un mot change, si elle a moins de 5 mots, ou si elle n'existe que dans la consigne
-  - `NON DIT` avec la note 3 : exacte ; `NON DIT` avec une autre note : inexacte
+  - `NON DIT` avec la note 3 : exacte, et l'espérance vaut exactement 0, quelles que soient les probabilités ; `NON DIT` avec une autre note : inexacte
   - JSON coupé, critère manquant ou en double : `Alerte`
   - probabilités `{4: 0.6, 5: 0.3}` : ramenées à un total de 1, espérance = (1×0,6 + 2×0,3) / 0,9 = 1,333333
   - cinq notes maximales certaines : total 10,0
@@ -309,6 +309,7 @@ Deux familles de fichiers :
 | 3 janvier | tirer le lot 1, lancer `essais.yml`, envoyer la feuille des 10 communiqués. Claude ne donne aucune note du modèle | Claude |
 | du 3 au 8 janvier | noter les 10 communiqués avec l'annexe A | Brice |
 | ensuite | enregistrer ces notes, lancer `mesurer`, présenter les trois mesures | Claude |
+| si une lecture dépasse une heure en moyenne | passer à 200 entreprises tirées au sort, avec la graine 20270112, avant le gel | Claude |
 | si un seuil est manqué | corriger, puis lot 2 avec 20 autres communiqués, dont 10 à noter | les deux |
 | 12 janvier, 22 au plus tard | gel, **après l'accord de Brice** | les deux |
 | après le 22 janvier | si les seuils ne sont pas atteints, départ reporté à fin mai | les deux |
