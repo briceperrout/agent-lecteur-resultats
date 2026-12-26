@@ -1,0 +1,14 @@
+name: longueur
+on: {push: {branches: ["lancer/longueur"]}}
+permissions: {contents: read}
+jobs:
+  longueur:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.12"}
+      - run: pip install -q -e . -c contraintes.txt
+      - run: curl -fsSL -o petit.gguf https://huggingface.co/unsloth/Qwen3.5-0.8B-GGUF/resolve/main/Qwen3.5-0.8B-Q8_0.gguf && python longueur.py
+        env: {SEC_CONTACT: "${{ secrets.SEC_CONTACT }}"}
