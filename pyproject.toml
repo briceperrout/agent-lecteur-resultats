@@ -1,0 +1,19 @@
+[project]
+name = "agent-lecteur-resultats"
+version = "0.1.0"
+description = "Un modèle figé note les communiqués de résultats du S&P 500. Portefeuille fictif, pas un conseil d'investissement."
+requires-python = ">=3.12"
+dependencies = ["PyYAML>=6", "pandas>=2.2", "requests>=2.32", "beautifulsoup4>=4.12", "lxml>=5"]
+
+[project.optional-dependencies]
+test = ["pytest>=8"]
+
+[build-system]
+requires = ["setuptools>=69"]
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools.packages.find]
+include = ["lecteur*"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
