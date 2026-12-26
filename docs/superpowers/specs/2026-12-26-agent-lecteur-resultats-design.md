@@ -1,6 +1,6 @@
 # Agent lecteur de résultats : spec
 
-Rédigée le 26 décembre 2026. **Statut : à valider par Brice.** Aucun code avant la validation de la spec, puis du plan.
+Rédigée le 26 décembre 2026. **Statut : validée par Brice le 26 décembre 2026.** Aucun code avant la validation du plan.
 
 Repères : **[Brice]** = décidé par Brice. **[Proposé]** = choix de Claude, à corriger si besoin. Le reste vient du brief.
 
