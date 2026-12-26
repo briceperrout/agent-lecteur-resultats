@@ -2,7 +2,7 @@
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-**Statut : à valider par Brice.** Il doit surtout relire l'**annexe A**, la grille détaillée.
+**Statut : validé par Brice le 26 décembre 2026, avec la grille de l'annexe A.**
 
 **Goal:** lire, noter et vérifier un communiqué de résultats, mesurer la fiabilité de ces notes sur 20 communiqués, puis geler les règles le 12 janvier 2027.
 
@@ -316,7 +316,7 @@ Deux familles de fichiers :
 
 Avant le gel, une relecture indépendante de tout le code.
 
-## Annexe A : la grille détaillée, à valider
+## Annexe A : la grille détaillée, validée
 
 La note compare ce que dit le communiqué, sans rien ajouter de l'extérieur. Si le texte ne dit rien : 0 et « NON DIT ».
 
