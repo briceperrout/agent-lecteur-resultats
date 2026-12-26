@@ -1,0 +1,4 @@
+# Programme qui fait tourner le modèle. b13368 est la compilation de la version stable v1.2.0 (commit 7b923e60a).
+version: b13368
+adresse: https://github.com/ggml-org/llama.cpp/releases/download/b13368/llama-b13368-bin-ubuntu-x64.tar.gz
+sha256: 20bc773e5520fd593df1cd7f51d9845f4b7e565296fbda940db739727358ba83
