@@ -13,7 +13,7 @@ from zoneinfo import ZoneInfo
 
 import requests
 
-from lecteur import Alerte
+from lecteur import Alerte, Panne
 
 NEW_YORK = ZoneInfo("America/New_York")
 PAUSE = 0.2  # seconde entre deux requêtes, soit cinq par seconde au plus
@@ -61,7 +61,7 @@ def recuperer(url: str, contact: str) -> bytes:
         motif = f"code {r.status_code}"
         if r.status_code != 429 and r.status_code < 500:
             break
-    raise Alerte(f"SEC injoignable ({motif}) : {url}") from None
+    raise Panne(f"SEC injoignable ({motif}) : {url}") from None
 
 
 def depots_resultats(soumissions: dict, debut_exclu: date, fin_incluse: date) -> list[str]:

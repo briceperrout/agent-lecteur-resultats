@@ -15,7 +15,7 @@ from pathlib import Path
 import requests
 import yaml
 
-from lecteur import RACINE, Alerte, modele_config
+from lecteur import RACINE, Alerte, Panne, modele_config
 
 DEMARRAGE = 600  # secondes laissées au modèle pour se charger
 ATTENTE = 3 * 3600  # secondes au plus pour une réponse
@@ -57,7 +57,7 @@ def _telecharger(url: str, cible: Path, sha256: str) -> Path:
             raise Alerte(f"empreinte inattendue pour {cible.name} : {obtenue}")
         partiel.replace(cible)
     except requests.RequestException as e:
-        raise Alerte(f"téléchargement impossible : {cible.name} ({type(e).__name__})") from None
+        raise Panne(f"téléchargement impossible : {cible.name} ({type(e).__name__})") from None
     finally:
         partiel.unlink(missing_ok=True)
     return cible
@@ -68,13 +68,25 @@ def obtenir(nom: str, dossier: Path) -> Path:
     return _telecharger(f"https://huggingface.co/{c['depot']}/resolve/{c['revision']}/{c['fichier']}", dossier / c["fichier"], c["sha256"])
 
 
-def programme(dossier: Path) -> Path:
-    """Chemin de llama-server, dans la version fixée par llama.yaml."""
+def programme(dossier: Path, processeur: str | None = None) -> Path:
+    """Chemin de llama-server, dans la version fixée par llama.yaml.
+
+    `auto` laisse chaque machine prendre ses instructions les plus rapides. Un nom, comme `haswell`, impose les mêmes partout.
+    """
     c = llama_config()
+    processeur = processeur or c["processeur"]
     archive = _telecharger(c["adresse"], dossier / f"llama-{c['version']}.tar.gz", c["sha256"])
     with tarfile.open(archive) as t:
         t.extractall(dossier, filter="data")
-    return dossier / f"llama-{c['version']}" / "llama-server"
+    racine = dossier / f"llama-{c['version']}"
+    if processeur != "auto":
+        garde = racine / f"libggml-cpu-{processeur}.so"
+        if not garde.exists():
+            raise Alerte(f"processeur inconnu : {processeur}")
+        for f in racine.glob("libggml-cpu-*.so"):
+            if f != garde:
+                f.unlink()
+    return racine / "llama-server"
 
 
 def probabilites_des_notes(jetons: list[dict]) -> list[dict[int, float]]:
@@ -124,14 +136,14 @@ class Serveur:
         limite = time.monotonic() + DEMARRAGE
         while time.monotonic() < limite:
             if self._processus.poll() is not None:
-                raise Alerte(f"le serveur du modèle ne démarre pas : {self._fin_du_journal()}")
+                raise Panne(f"le serveur du modèle ne démarre pas : {self._fin_du_journal()}")
             try:
                 if requests.get(f"{self._adresse}/health", timeout=5).status_code == 200:
                     return
             except requests.RequestException:
                 pass
             time.sleep(0.2)
-        raise Alerte("le serveur du modèle ne répond pas après son démarrage")
+        raise Panne("le serveur du modèle ne répond pas après son démarrage")
 
     def _fin_du_journal(self) -> str:
         self._journal.seek(0)
@@ -143,7 +155,7 @@ class Serveur:
             r.raise_for_status()
             return r.json()
         except (requests.RequestException, ValueError) as e:
-            raise Alerte(f"le serveur du modèle s'est arrêté ou refuse la question ({type(e).__name__})") from None
+            raise Panne(f"le serveur du modèle s'est arrêté ou refuse la question ({type(e).__name__})") from None
 
     def compter(self, texte: str) -> int:
         return len(self._poster("/tokenize", {"content": texte})["tokens"])

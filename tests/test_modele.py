@@ -99,7 +99,21 @@ def test_programme(tmp_path, source, monkeypatch):
         i = tarfile.TarInfo("llama-b1/llama-server")
         i.size, i.mode = 2, 0o755
         t.addfile(i, io.BytesIO(b"ok"))
-    monkeypatch.setattr(modele, "llama_config", lambda: {"version": "b1", "adresse": "https://x/l.tar.gz", "sha256": hashlib.sha256(b.getvalue()).hexdigest()})
+    monkeypatch.setattr(modele, "llama_config", lambda: {"version": "b1", "adresse": "https://x/l.tar.gz", "processeur": "auto", "sha256": hashlib.sha256(b.getvalue()).hexdigest()})
     source([b.getvalue()])
     p = modele.programme(tmp_path)
     assert p.name == "llama-server" and os.access(p, os.X_OK)
+
+
+def test_une_seule_famille_de_processeur(tmp_path, source, monkeypatch):
+    b = io.BytesIO()
+    with tarfile.open(fileobj=b, mode="w:gz") as t:
+        for n in ("llama-server", "libggml-cpu-haswell.so", "libggml-cpu-zen4.so", "libggml-base.so"):
+            t.addfile(tarfile.TarInfo(f"llama-b1/{n}"), io.BytesIO())
+    monkeypatch.setattr(modele, "llama_config", lambda: {"version": "b1", "adresse": "x", "processeur": "auto", "sha256": hashlib.sha256(b.getvalue()).hexdigest()})
+    source([b.getvalue()])
+    assert (modele.programme(tmp_path).parent / "libggml-cpu-zen4.so").exists()
+    dossier = modele.programme(tmp_path, "haswell").parent
+    assert sorted(f.name for f in dossier.iterdir()) == ["libggml-base.so", "libggml-cpu-haswell.so", "llama-server"]
+    with pytest.raises(Alerte, match="processeur"):
+        modele.programme(tmp_path, "inconnu")

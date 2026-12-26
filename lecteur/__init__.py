@@ -11,6 +11,10 @@ class Alerte(Exception):
     """Donnée absente ou rejetée. Elle est signalée, jamais remplacée par une valeur inventée."""
 
 
+class Panne(Alerte):
+    """Problème technique passager : la même demande peut réussir plus tard. L'entreprise n'est pas écartée pour autant."""
+
+
 def _modeles() -> dict:
     return yaml.safe_load((RACINE / "modeles.yaml").read_text(encoding="utf-8"))
 
