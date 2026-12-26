@@ -66,11 +66,20 @@ def _verifier_liste(racine: Path) -> None:
             raise Alerte(f"gel/entreprises.csv : {colonne} en double dans la liste d'entreprises")
 
 
-def composer_liste(constituants: str, tailles: dict[int, float]) -> str:
+def lire_tailles(tableau: str) -> dict[int | str, float]:
+    """Valeurs en bourse du tableau du juge, par numéro SEC et par symbole. Une société peut y porter plusieurs numéros."""
+    tailles = {}
+    for x in csv.DictReader(io.StringIO(tableau)):
+        for cle in (*map(int, x["cik"].split("|")), x["symbole"]):
+            tailles[cle] = float(x["cap"])
+    return tailles
+
+
+def composer_liste(constituants: str, tailles: dict[int | str, float]) -> str:
     """Liste à geler, de la plus grosse valeur en bourse à la plus petite. Sans valeur connue : à la fin, par ordre alphabétique."""
     secondaires = {"GOOG", "FOX", "NWS"}  # deuxième classe d'actions d'une société déjà présente
     lignes = [(int(x["CIK"]), x["Symbol"], x["Security"]) for x in csv.DictReader(io.StringIO(constituants)) if x["Symbol"] not in secondaires]
-    lignes.sort(key=lambda x: (-tailles.get(x[0], 0), x[1]))
+    lignes.sort(key=lambda x: (-tailles.get(x[0], tailles.get(x[1], 0)), x[1]))
     b = io.StringIO()
     w = csv.writer(b, lineterminator="\n")
     w.writerow(["cik", "ticker", "nom", "rang_taille"])

@@ -144,3 +144,14 @@ def test_regles_conformes_a_la_spec():
 
 def test_le_depot_respecte_son_gel():
     assert gel.verifier(RACINE) == []
+
+
+def test_tailles_du_tableau_du_juge():
+    """Une société qui a changé de numéro à la SEC en porte plusieurs, séparés par des barres."""
+    assert gel.lire_tailles("symbole,cik,cap\nAAPL,320193,5e12\nAVGO,1441634|1649338|1730168,2e12\n") == {
+        320193: 5e12, "AAPL": 5e12, 1441634: 2e12, 1649338: 2e12, 1730168: 2e12, "AVGO": 2e12}
+
+
+def test_societe_reconnue_par_son_symbole_si_son_numero_a_change():
+    lignes = gel.composer_liste("Symbol,Security,CIK\nAA,Alcoa,1\nXOM,Exxon,2115436\n", {1: 5e9, 34088: 6e11, "XOM": 6e11}).splitlines()
+    assert lignes[1] == "2115436,XOM,Exxon,1"

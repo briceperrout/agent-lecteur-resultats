@@ -160,3 +160,8 @@ def test_liste_d_essai():
     liste = sec.entreprises(RACINE / "donnees/entreprises_essai.csv")
     assert len(liste) == 500 == len({e.cik for e in liste})
     assert {"GOOGL", "FOXA", "NWSA"} <= {e.ticker for e in liste}
+
+
+def test_vrai_entete():
+    e = (RACINE / "tests/exemples/sec/AAPL-entete.html").read_text(encoding="utf-8")
+    assert sec.piece_jointe(e) == ("a8-kex991q4202609262026.htm", datetime(2026, 11, 2, 16, 30, 23, tzinfo=NY))

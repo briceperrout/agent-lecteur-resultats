@@ -1,7 +1,6 @@
 """Commandes : python -m lecteur <commande>."""
 
 import argparse
-import csv
 import json
 import os
 import subprocess
@@ -145,9 +144,7 @@ def _mesurer(a: argparse.Namespace) -> None:
 
 
 def _liste(a: argparse.Namespace) -> None:
-    with open(a.tailles, encoding="utf-8", newline="") as f:
-        tailles = {int(x["cik"]): float(x["cap"]) for x in csv.DictReader(f)}
-    contenu = gel.composer_liste(a.constituants.read_text(encoding="utf-8"), tailles)
+    contenu = gel.composer_liste(a.constituants.read_text(encoding="utf-8"), gel.lire_tailles(a.tailles.read_text(encoding="utf-8")))
     (RACINE / "gel/entreprises.csv").write_text(contenu, encoding="utf-8")
     print(f"{len(contenu.splitlines()) - 1} entreprises")
 
