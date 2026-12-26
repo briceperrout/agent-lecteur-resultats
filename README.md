@@ -13,6 +13,7 @@ Portefeuille fictif, pas un conseil d'investissement.
 
 - **Collecte :** 491 communiqués trouvés pour 500 entreprises, du 31 août au 29 novembre 2026. 490 textes lisibles, 6 000 mots environ au milieu de la liste. Liste d'essai : `datasets/s-and-p-500-companies`, commit `328d403`.
 - **Machines :** huit lectures d'Apple et de Caterpillar, sur trois processeurs différents. Avec les mêmes instructions de calcul, les réponses sont identiques au caractère près. Avec d'autres, elles changent : pour Apple, le total de Gemma passe de 0,72 à 1,61. Toutes les machines utilisent donc les mêmes (`processeur: haswell` dans `llama.yaml`).
+- **Longueur :** sur 147 communiqués, la moitié dépasse 11 300 jetons, surtout à cause des tableaux de fin. La partie rédigée, avant les états financiers, tient dans la limite de 8 000 jetons pour environ 95 % d'entre eux. Un texte coupé est signalé.
 - **Temps par communiqué avec ce réglage :** 5 à 12 minutes avec Qwen, 14 à 27 minutes avec Gemma.
 
 ## Conduite d'un essai

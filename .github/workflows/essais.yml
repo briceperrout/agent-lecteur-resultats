@@ -26,6 +26,10 @@ jobs:
           echo "ciks=$CIKS" >> "$GITHUB_OUTPUT"
         env:
           SEC_CONTACT: ${{ secrets.SEC_CONTACT }}
+      - name: feuille à remplir par Brice, sans aucune note
+        run: cat "essais/lot-$LOT/feuille_brice.csv" "essais/lot-$LOT/remplacements.txt" "essais/lot-$LOT/tirage.csv"
+        env:
+          LOT: ${{ steps.lot.outputs.lot }}
       - uses: actions/upload-artifact@v4
         with:
           name: tirage
