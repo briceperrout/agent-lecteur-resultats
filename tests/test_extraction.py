@@ -83,3 +83,8 @@ def test_cellule_de_mise_en_page_garde_ses_paragraphes():
 def test_elements_caches_imbriques():
     t = texte(f'<div style="display:none"><p style="display:none">cache</p></div><p>{"mot " * 200}</p>'.encode())
     assert "cache" not in t
+
+
+def test_page_trop_imbriquee():
+    with pytest.raises(Alerte, match="mal formé"):
+        texte(("<div>" * 5000 + "mot " * 200 + "</div>" * 5000).encode())

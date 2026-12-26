@@ -4,7 +4,7 @@ from zoneinfo import ZoneInfo
 import pytest
 import requests
 
-from lecteur import RACINE, Alerte, sec
+from lecteur import RACINE, Alerte, Panne, sec
 
 NY = ZoneInfo("America/New_York")
 CONTACT = "personne@exemple.test"
@@ -151,7 +151,7 @@ def test_le_message_d_erreur_ne_montre_pas_le_contact(reseau, reponses):
 
 @pytest.mark.parametrize("contact", ["", "  ", "sans arobase"])
 def test_contact_absent(reseau, contact):
-    with pytest.raises(Alerte, match="SEC_CONTACT"):
+    with pytest.raises(Panne, match="SEC_CONTACT"):
         sec.recuperer("https://www.sec.gov/x", contact)
     assert reseau[0] == []
 
@@ -165,3 +165,14 @@ def test_liste_d_essai():
 def test_vrai_entete():
     e = (RACINE / "tests/exemples/sec/AAPL-entete.html").read_text(encoding="utf-8")
     assert sec.piece_jointe(e) == ("a8-kex991q4202609262026.htm", datetime(2026, 11, 2, 16, 30, 23, tzinfo=NY))
+
+
+def test_page_absente_ou_refus_passager(reseau):
+    """Une page qui n'existe pas concerne une entreprise. Un refus de la SEC concerne toute l'exécution."""
+    reseau[1].extend([Reponse(404)])
+    with pytest.raises(Alerte) as e:
+        sec.recuperer("https://www.sec.gov/x", CONTACT)
+    assert not isinstance(e.value, Panne)
+    reseau[1].extend([Reponse(403)])
+    with pytest.raises(Panne):
+        sec.recuperer("https://www.sec.gov/x", CONTACT)

@@ -88,6 +88,7 @@ def mesurer(lectures: list[Lecture], brice: dict[int, int]) -> dict:
         "accord": accord(officielles, brice),
         "secondes": round(mean(x.secondes for x in lectures), 1),
         "coupes": len({x.communique.cik for x in lectures if x.coupe}),
+        "non_dit": round(mean(n.citation.strip() == NON_DIT for x in lectures for n in x.notes), 3),
     }
     exactes = {"citations": taux_citations(lectures), "stabilite": stabilite(lectures), "accord": m["accord"]}
     return m | {"reussi": reussi(exactes)}
@@ -144,11 +145,12 @@ def lire_tirage(chemin: Path) -> list[Tire]:
 
 def deja_vus(racine: Path, avant_le_lot: int | None = None) -> set[int]:
     """Entreprises déjà lues : elles ne peuvent plus servir à un nouvel essai."""
-    vus = set(VUS_AVANT)
-    for f in racine.glob("essais/lot-*/tirage.csv"):
-        if avant_le_lot is None or int(f.parent.name.removeprefix("lot-")) < avant_le_lot:
-            vus |= {x.communique.cik for x in lire_tirage(f)}
-    return vus
+    fichiers = {int(f.parent.name.removeprefix("lot-")): f for f in racine.glob("essais/lot-*/tirage.csv")}
+    if avant_le_lot is not None:
+        if manquants := set(range(1, avant_le_lot)) - fichiers.keys():
+            raise Alerte(f"le tirage du lot {min(manquants)} manque : sans lui, une entreprise déjà lue pourrait revenir")
+        fichiers = {n: f for n, f in fichiers.items() if n < avant_le_lot}
+    return VUS_AVANT.union(*({x.communique.cik for x in lire_tirage(f)} for f in fichiers.values()))
 
 
 def feuille(tires: list[Tire]) -> str:
@@ -163,8 +165,12 @@ def feuille(tires: list[Tire]) -> str:
 
 def lire_feuille(contenu: str) -> dict[int, int]:
     """Total de Brice par entreprise."""
+    contenu = contenu.removeprefix("\ufeff")
+    tableau = csv.DictReader(io.StringIO(contenu), delimiter=";" if ";" in contenu.partition("\n")[0] else ",")
+    if not {"cik", "entreprise", *CRITERES} <= set(tableau.fieldnames or ()):
+        raise Alerte("la feuille n'a pas les bonnes colonnes")
     totaux = {}
-    for x in csv.DictReader(io.StringIO(contenu)):
+    for x in tableau:
         for c in CRITERES:
             if (x[c] or "").strip() not in {"-2", "-1", "0", "1", "2", "+1", "+2"}:
                 raise Alerte(f"{x['entreprise']} : note absente ou invalide pour {c}")
@@ -174,15 +180,43 @@ def lire_feuille(contenu: str) -> dict[int, int]:
     return totaux
 
 
-def verifier_lot(tires: list[Tire], lectures: list[Lecture]) -> None:
-    if {(x.communique.cik, x.empreinte) for x in tires} != {(x.communique.cik, x.empreinte) for x in lectures}:
+def _lire_lectures(fichier: Path, tires: list[Tire]) -> list[Lecture]:
+    lectures = [Lecture.depuis_ligne(x) for x in fichier.read_text(encoding="utf-8").splitlines()]
+    if not lectures:
+        raise Alerte("aucune lecture")
+    if {x.modele for x in lectures} != {fichier.stem.removeprefix("lectures-")}:
+        raise Alerte("des lectures viennent d'un autre modèle")
+    if len({x.conditions for x in lectures}) != 1:
+        raise Alerte("les réglages changent d'une lecture à l'autre")
+    stabilite(lectures)  # vingt communiqués, cinq lectures chacun
+    if {(x.communique, x.empreinte) for x in tires} != {(x.communique, x.empreinte) for x in lectures}:
         raise Alerte("les lectures ne correspondent pas au tirage")
+    return lectures
 
 
-def tableau(mesures: dict[str, dict], choix: str | None) -> str:
-    lignes = ["| Modèle | Citations exactes | Stabilité | Accord avec Brice | Temps moyen | Réussi |", "|---|---|---|---|---|---|"]
-    lignes += [
-        f"| {n} | {m['citations']:.1%} | {m['stabilite']:.2f} | {m['accord']} sur {NOTES_DE_BRICE} | {m['secondes'] / 60:.1f} min | {'oui' if m['reussi'] else 'non'} |"
-        for n, m in mesures.items()
-    ]
-    return "\n".join([*lignes, "", f"Modèle retenu : {choix or 'aucun'}", ""])
+def mesurer_lot(dossier: Path) -> dict:
+    """Mesures de chaque modèle et choix. Un modèle dont les lectures sont incomplètes échoue, sans bloquer l'autre."""
+    tires, brice = lire_tirage(dossier / "tirage.csv"), lire_feuille((dossier / "notes_brice.csv").read_text(encoding="utf-8"))
+    mesures = {}
+    for f in sorted(dossier.glob("lectures-*.jsonl")):
+        try:
+            lectures = _lire_lectures(f, tires)
+            m = mesurer(lectures, brice) | {"conditions": lectures[0].conditions}
+        except Alerte as a:
+            m = {"reussi": False, "motif": str(a)}
+        mesures[f.stem.removeprefix("lectures-")] = m
+    return {"lot": int(dossier.name.removeprefix("lot-")), "seuils": SEUILS, "modeles": mesures, "choix": choisir(mesures)}
+
+
+def tableau(resultat: dict) -> str:
+    lignes = ["| Modèle | Citations exactes | Stabilité | Accord avec Brice | Textes coupés | Non dit | Temps moyen | Réussi |", "|---" * 8 + "|"]
+    motifs = []
+    for n, m in resultat["modeles"].items():
+        if "motif" in m:
+            lignes.append(f"| {n} |" + " – |" * 6 + " non |")
+            motifs.append(f"{n}, essai non valable : {m['motif']}")
+            continue
+        lignes.append(
+            f"| {n} | {m['citations']:.1%} | {m['stabilite']:.2f} | {m['accord']} sur {NOTES_DE_BRICE} | {m['coupes']} sur {COMMUNIQUES} "
+            f"| {m['non_dit']:.0%} | {m['secondes'] / 60:.0f} min | {'oui' if m['reussi'] else 'non'} |")
+    return "\n".join([*lignes, "", *motifs, f"Modèle retenu : {resultat['choix'] or 'aucun'}", ""])

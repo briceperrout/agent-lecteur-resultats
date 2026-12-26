@@ -2,4 +2,5 @@
 version: b13368
 adresse: https://github.com/ggml-org/llama.cpp/releases/download/b13368/llama-b13368-bin-ubuntu-x64.tar.gz
 sha256: 20bc773e5520fd593df1cd7f51d9845f4b7e565296fbda940db739727358ba83
-processeur: auto
+# Mêmes instructions de calcul sur toutes les machines, donc mêmes réponses. Plus lent que « auto ».
+processeur: haswell

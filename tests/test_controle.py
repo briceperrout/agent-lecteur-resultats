@@ -113,3 +113,27 @@ def test_citation_arretee_au_milieu_d_un_mot_par_la_limite_du_format():
     n = controler(reponse(previsions=(limite, 4)), probas(previsions={4: 1.0}), long, CRITERES)[0]
     assert n.exacte
     assert not controler(reponse(previsions=(limite[:-1], 4)), probas(previsions={4: 1.0}), long, CRITERES)[0].exacte
+
+
+@pytest.mark.parametrize("texte, citation", [
+    ("Revenue was $1,234 million in the third quarter", "234 million in the third quarter"),
+    ("the margin for the quarter was 18.5% again", "the margin for the quarter was 18"),
+    ("sales were down -5% in the third quarter", "5% in the third quarter"),
+    ("sales changed by (5%) in the third quarter", "5%) in the third quarter"),
+    ("orders in the quarter grew 22% again", "orders in the quarter grew 22"),
+    ("revenue for the quarter was 1,234 million", "revenue for the quarter was 1"),
+])
+def test_un_nombre_ne_peut_pas_etre_tronque(texte, citation):
+    n = controler(reponse(previsions=(citation, 4)), probas(previsions={4: 1.0}), texte, CRITERES)[0]
+    assert not n.exacte
+
+
+def test_nombre_en_fin_de_phrase():
+    t = "We expect earnings per share of $5.40. Orders grew."
+    assert controler(reponse(previsions=("expect earnings per share of $5.40", 4)), probas(previsions={4: 1.0}), t, CRITERES)[0].exacte
+
+
+def test_caractere_impossible_a_enregistrer():
+    mauvaise = reponse().replace('"raison": "r"', '"raison": "\\ud83d"', 1)
+    with pytest.raises(Alerte, match="réponse"):
+        controler(mauvaise, probas(), TEXTE, CRITERES)

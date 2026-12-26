@@ -11,12 +11,13 @@ ORDRES = tuple(CRITERES[i:] + CRITERES[:i] for i in range(len(CRITERES)))  # le 
 NON_DIT = "NON DIT"
 CITATION_MAX, RAISON_MAX = 400, 300  # caractères
 
+DEBUT_DE_BLOC = re.compile(r"<(?=\s*/?\s*release)", re.I)
 BALISE = re.compile(r"<([/|A-Za-z_][^<>\n]{0,80})>")
 
 
 def neutraliser(texte: str) -> str:
     """Les balises du communiqué deviennent du texte ordinaire : elles ne peuvent ni fermer le bloc, ni imiter un message."""
-    return BALISE.sub(r"[\1]", texte)
+    return DEBUT_DE_BLOC.sub("[", BALISE.sub(r"[\1]", texte))
 
 
 def _criteres(ordre: tuple[str, ...]) -> str:

@@ -48,3 +48,4 @@ def test_tirage_enregistre_et_relu(tmp_path):
     assert essais.lire_tirage(f) == lot
     assert essais.deja_vus(tmp_path) == essais.VUS_AVANT | {x.communique.cik for x in lot}
     assert essais.deja_vus(tmp_path, avant_le_lot=1) == essais.VUS_AVANT
+    assert essais.deja_vus(tmp_path, avant_le_lot=2) == essais.deja_vus(tmp_path)

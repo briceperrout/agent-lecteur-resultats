@@ -46,7 +46,7 @@ def entreprises(chemin: Path) -> list[Entreprise]:
 def recuperer(url: str, contact: str) -> bytes:
     """Le contact ne sort que dans l'en-tête de la requête, jamais dans un message."""
     if "@" not in contact:
-        raise Alerte("SEC_CONTACT est vide ou n'est pas une adresse : ajoute-la dans les secrets du dépôt")
+        raise Panne("SEC_CONTACT est vide ou n'est pas une adresse : ajoute-la dans les secrets du dépôt")
     entetes = {"User-Agent": f"agent-lecteur-resultats {contact.strip()}"}
     motif = ""
     for essai in range(ESSAIS):
@@ -58,6 +58,8 @@ def recuperer(url: str, contact: str) -> bytes:
             continue
         if r.status_code == 200:
             return r.content
+        if r.status_code == 404:
+            raise Alerte(f"page absente à la SEC : {url}")
         motif = f"code {r.status_code}"
         if r.status_code != 429 and r.status_code < 500:
             break

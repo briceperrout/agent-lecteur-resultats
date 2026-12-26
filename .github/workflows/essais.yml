@@ -61,9 +61,9 @@ jobs:
           name: lectures-${{ matrix.modele }}-${{ matrix.cik }}
           path: sortie
           retention-days: 30
+  # Seulement quand les 40 machines ont fini. Après une panne : « Re-run failed jobs », et cette étape suit.
   rassembler:
     needs: [tirage, lire]
-    if: ${{ !cancelled() && needs.tirage.result == 'success' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     permissions:

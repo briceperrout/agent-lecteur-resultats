@@ -10,7 +10,7 @@ previsions:
   5: guidance raised by 5% or more, with nothing cut. Example, $5.40 instead of $5.00.
 demande:
   titre: Demand ahead
-  regle: Look at orders, backlog, bookings and customers. Past sales growth does not count.
+  regle: Look at orders, backlog, bookings and customers. Past sales growth does not count. A guidance cut does not count here.
   1: clear drop of 10% or more, or a slowdown described as lasting. Example, "backlog declined 15%".
   2: limited signs of weakness. Example, "some customers are delaying orders".
   3: stable, or mixed signs. Example, "demand remains in line with our expectations".
@@ -34,7 +34,7 @@ marges:
   5: up 2 percentage points or more, for a reason presented as lasting. Example, margin from 18% to 21% thanks to more efficient plants.
 mauvaises_nouvelles:
   titre: Bad news
-  regle: Look for impairments, lawsuits, investigations, recalls, closures and lost customers. An impairment counts here only. A guidance cut never counts here.
+  regle: Look for impairments, lawsuits, investigations, recalls, closures and lost customers. An impairment counts here only.
   1: serious, with a sizeable stated effect, such as an impairment, a lawsuit, an investigation, a recall or the loss of a major customer. Example, "a $1.2 billion impairment charge".
   2: a real but limited problem. Example, one site closed, or a small restructuring charge.
   3: none, or minor. Example, the usual currency effect.

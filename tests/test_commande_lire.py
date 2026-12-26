@@ -4,7 +4,7 @@ from pathlib import Path
 import pytest
 
 from lecteur import __main__ as commandes
-from lecteur import Alerte, modele, sec
+from lecteur import Alerte, Panne, modele, sec
 from lecteur.lecture import Lecture
 
 HTML = ("<p>Vantel results</p>" + "<p>mot mot mot</p>" * 100).encode()
@@ -58,3 +58,25 @@ def test_lire_un_lot_verifie_l_empreinte(faux):
 def test_lire_sans_periode_ni_tirage(faux):
     with pytest.raises(Alerte, match="--debut"):
         commandes.principal(["lire", "--modele", "qwen", "--cik", "320193", "--sortie", str(faux / "l.jsonl")])
+
+
+def test_lecture_officielle_refusee_si_le_gel_n_est_pas_respecte(faux, monkeypatch):
+    monkeypatch.setattr(commandes.gel, "verifier", lambda racine: ["règle modifiée : x"])
+    with pytest.raises(Alerte, match="gel n'est pas respecté"):
+        commandes.principal(["lire", "--modele", "qwen", "--cik", "320193", "--debut", "2026-08-30", "--fin", "2026-11-29", "--sortie", str(faux / "l.jsonl")])
+
+
+def test_une_panne_garde_les_lectures_deja_faites(faux, monkeypatch):
+    vraie = Lecture.depuis_ligne((Path(__file__).parent / "exemples/lecture.jsonl").read_text())
+    suite = [vraie, Panne("serveur arrêté")]
+
+    def lire(*a, **k):
+        r = suite.pop(0)
+        if isinstance(r, Exception):
+            raise r
+        return r
+    monkeypatch.setattr(commandes.lecture, "lire", lire)
+    sortie = faux / "l.jsonl"
+    with pytest.raises(Panne):
+        commandes.principal(["lire", "--modele", "qwen", "--cik", "320193", "--debut", "2026-08-30", "--fin", "2026-11-29", "--ordres", "0", "1", "--sortie", str(sortie)])
+    assert Lecture.depuis_ligne(sortie.read_text()) == vraie

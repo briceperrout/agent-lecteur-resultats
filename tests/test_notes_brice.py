@@ -1,18 +1,16 @@
 import json
 import subprocess
-from dataclasses import replace
 
 import pytest
 
 from lecteur import Alerte, essais
 from lecteur import __main__ as commandes
-from tests.test_essais import BASE, lot
-from tests.test_tirage import HTML, LISTE, chercher
+from tests import lot as faux
 
 
 @pytest.fixture
 def tirage():
-    return essais.composer(LISTE, 1, set(), None, None, "a@b", chercher, lambda u, c: HTML)[0]
+    return essais.composer(faux.LISTE, 1, set(), None, None, "a@b", faux.chercher, faux.telecharger)[0]
 
 
 def remplie(tirage, note="1"):
@@ -34,6 +32,14 @@ def test_lire_feuille(tirage):
     assert set(essais.lire_feuille(remplie(tirage, "+1")).values()) == {5}
 
 
+def test_feuille_enregistree_par_un_tableur_francais(tirage):
+    import csv
+    import io
+    b = io.StringIO()
+    csv.writer(b, delimiter=";").writerows(csv.reader(io.StringIO(remplie(tirage))))
+    assert essais.lire_feuille("\ufeff" + b.getvalue()) == {x.communique.cik: 5 for x in tirage[:10]}
+
+
 @pytest.mark.parametrize("note", ["", "3", "-3", "1.5", "oui"])
 def test_case_invalide(tirage, note):
     with pytest.raises(Alerte, match="Société, .* previsions"):
@@ -45,50 +51,64 @@ def test_ligne_manquante(tirage):
         essais.lire_feuille("\n".join(remplie(tirage).splitlines()[:-1]))
 
 
+def test_feuille_sans_les_bonnes_colonnes():
+    with pytest.raises(Alerte, match="colonnes"):
+        essais.lire_feuille("a,b\n1,2\n")
+
+
 @pytest.fixture
-def projet(tmp_path, tirage, monkeypatch):
-    """Un dépôt avec un lot de 20 communiqués, lus par deux modèles, dont les 10 premiers sont notés par Brice."""
-    tirage = [replace(x, empreinte=BASE.empreinte, communique=replace(x.communique, cik=i)) for i, x in enumerate(tirage, 1)]
-    d = tmp_path / "essais/lot-1"
-    essais.ecrire_tirage(d / "tirage.csv", tirage)
-    for m, secondes in (("qwen", 300.0), ("gemma", 200.0)):
-        (d / f"lectures-{m}.jsonl").write_text("".join(x.en_ligne() + "\n" for x in lot(secondes=secondes)))
-    lignes = essais.feuille(tirage).splitlines()
-    (d / "notes_brice.csv").write_text("\n".join([lignes[0], *(x.rstrip(",") + (",0,0,0,0,1" if i < 2 else ",1,1,1,1,1") for i, x in enumerate(lignes[1:]))]))
+def projet(tmp_path, monkeypatch):
+    dossier, _ = faux.creer(tmp_path)
     monkeypatch.setattr(commandes, "RACINE", tmp_path)
 
-    def git(*a):
-        subprocess.run(["git", "-C", tmp_path, "-c", "user.name=t", "-c", "user.email=t@t", *a], check=True, capture_output=True)
-    git("init")
-    return d, git
+    def enregistrer():
+        for a in (["init"], ["add", "."], ["commit", "-m", "notes"]):
+            subprocess.run(["git", "-C", tmp_path, "-c", "user.name=t", "-c", "user.email=t@t", *a], check=True, capture_output=True)
+    return dossier, enregistrer
+
+
+def mesurer():
+    commandes.principal(["mesurer", "--lot", "1"])
 
 
 def test_mesurer_refuse_des_notes_non_enregistrees(projet):
-    d, git = projet
+    d, enregistrer = projet
     with pytest.raises(Alerte, match="enregistre d'abord"):
-        commandes.principal(["mesurer", "--lot", "1"])
-    git("add", ".")
-    git("commit", "-m", "notes")
+        mesurer()
+    enregistrer()
     (d / "notes_brice.csv").write_text((d / "notes_brice.csv").read_text() + "\n")
     with pytest.raises(Alerte, match="enregistre d'abord"):
-        commandes.principal(["mesurer", "--lot", "1"])
+        mesurer()
+
+
+def modifier(fichier, fonction):
+    lignes = [json.loads(x) for x in fichier.read_text().splitlines()]
+    fichier.write_text("".join(json.dumps(x) + "\n" for x in fonction(lignes)))
 
 
 def test_mesurer(projet, capsys):
-    d, git = projet
-    git("add", ".")
-    git("commit", "-m", "notes")
-    commandes.principal(["mesurer", "--lot", "1"])
+    d, enregistrer = projet
+    modifier(d / "lectures-gemma.jsonl", lambda l: [x | {"secondes": 200.0} for x in l])
+    enregistrer()
+    mesurer()
     m = json.loads((d / "mesures.json").read_text())
-    assert m["choix"] == "gemma" and m["modeles"]["qwen"]["secondes"] == 300.0 and m["modeles"]["qwen"]["accord"] == 9
-    assert "| gemma |" in (d / "mesures.md").read_text() and "gemma" in capsys.readouterr().out
+    assert m["choix"] == "gemma" and m["modeles"]["qwen"]["reussi"] and m["modeles"]["qwen"]["coupes"] == 20
+    ecrit = (d / "mesures.md").read_text()
+    assert "| gemma |" in ecrit and "Textes coupés" in ecrit and "gemma" in capsys.readouterr().out
 
 
-def test_mesurer_refuse_des_lectures_d_un_autre_lot(projet):
-    d, git = projet
-    f = d / "tirage.csv"
-    f.write_text(f.read_text().replace("\n20,", "\n99,"))
-    git("add", ".")
-    git("commit", "-m", "notes")
-    with pytest.raises(Alerte, match="ne correspondent pas au tirage"):
-        commandes.principal(["mesurer", "--lot", "1"])
+@pytest.mark.parametrize("defaut, motif", [
+    (lambda l: l[:-1], "20 communiqués lus 5 fois"),
+    (lambda l: [], "aucune lecture"),
+    (lambda l: [x | {"modele": "gemma"} for x in l], "autre modèle"),
+    (lambda l: [l[0] | {"conditions": "x"}, *l[1:]], "réglages"),
+    (lambda l: [x | {"empreinte": "0" * 64} for x in l], "ne correspondent pas au tirage"),
+])
+def test_un_modele_en_defaut_n_empeche_pas_de_mesurer_l_autre(projet, defaut, motif):
+    d, enregistrer = projet
+    modifier(d / "lectures-qwen.jsonl", defaut)
+    enregistrer()
+    mesurer()
+    m = json.loads((d / "mesures.json").read_text())
+    assert m["choix"] == "gemma" and m["modeles"]["qwen"]["reussi"] is False and motif in m["modeles"]["qwen"]["motif"]
+    assert motif in (d / "mesures.md").read_text()

@@ -71,7 +71,7 @@ def test_accord_exige_les_memes_entreprises():
 def test_mesurer():
     brice = {c: c for c in range(1, 11)}
     m = essais.mesurer(lot(secondes=360.0), brice)
-    assert m == {"citations": 1.0, "stabilite": 1.0, "accord": 10, "secondes": 360.0, "coupes": 0, "reussi": True}
+    assert m == {"citations": 1.0, "stabilite": 1.0, "accord": 10, "secondes": 360.0, "coupes": 0, "non_dit": 0.8, "reussi": True}
     assert not essais.mesurer(lot(fausse=True), brice)["reussi"]
 
 
@@ -90,3 +90,8 @@ def test_choix_du_modele():
     assert essais.choisir({"a": mesure(0.9, 5), "b": mesure(0.95, 9, False)}) == "a"
     assert essais.choisir({"a": mesure(0.9, 5), "b": mesure(0.9, 3)}) == "b"
     assert essais.choisir({"a": mesure(0.9, 5, False)}) is None
+
+
+def test_un_lot_exige_tous_les_precedents(tmp_path):
+    with pytest.raises(Alerte, match="lot 1"):
+        essais.deja_vus(tmp_path, avant_le_lot=2)

@@ -47,6 +47,7 @@ def _analyseur() -> argparse.ArgumentParser:
     re = commandes.add_parser("reparer", help="accepter un changement de code qui ne change aucune note")
     re.add_argument("--fichiers", nargs="+", required=True)
     re.add_argument("--motif", required=True)
+    re.add_argument("--relectures", type=Path, help="vraies lectures refaites, si le code qui parle au modèle a changé")
     co = commandes.add_parser("fichiers", help="télécharger le modèle et son programme, puis vérifier leurs empreintes")
     co.add_argument("--modele", required=True)
     co.add_argument("--dossier", type=Path, required=True)
@@ -73,13 +74,30 @@ def _communique(a: argparse.Namespace, cik: int, ticker: str, contact: str) -> t
     return tire.communique, texte
 
 
+def _exiger_le_gel(a: argparse.Namespace) -> None:
+    """Une lecture officielle refuse de tourner si quelque chose de gelé a changé."""
+    if ecarts := gel.verifier(RACINE):
+        raise Alerte("le gel n'est pas respecté\n" + "\n".join(ecarts))
+    if a.processeur and (RACINE / gel.REGISTRE).exists():
+        raise Alerte("le gel n'est pas respecté : --processeur est réservé aux essais")
+
+
 def _lire(a: argparse.Namespace) -> None:
     if a.tirage is None and not (a.debut and a.fin):
         raise Alerte("il faut --debut et --fin, ou --tirage")
+    if a.ordres is None:
+        _exiger_le_gel(a)
     contact = os.environ.get("SEC_CONTACT", "")
     tickers = {e.cik: e.ticker for e in sec.entreprises(LISTE_ESSAI)}
-    lectures, alertes = [], []
-    with modele.Serveur(modele.obtenir(a.modele, CACHE), reglages(), modele.programme(CACHE, a.processeur)) as serveur:
+    conditions = modele.conditions(a.modele, a.processeur)
+    a.sortie.parent.mkdir(parents=True, exist_ok=True)
+    n = 0
+    # Chaque ligne est écrite aussitôt : une panne ne fait pas perdre les lectures déjà faites.
+    with (
+        open(a.sortie, "w", encoding="utf-8", buffering=1) as sortie,
+        open(a.sortie.with_suffix(".alertes.txt"), "w", encoding="utf-8", buffering=1) as alertes,
+        modele.Serveur(modele.obtenir(a.modele, CACHE), reglages(), modele.programme(CACHE, a.processeur)) as serveur,
+    ):
         for cik in a.cik:
             ticker = tickers[cik]
             try:
@@ -87,21 +105,23 @@ def _lire(a: argparse.Namespace) -> None:
             except Panne:
                 raise
             except Alerte as e:
-                alertes.append(f"{ticker} : {e}")
+                alertes.write(f"{ticker} : {e}\n")
                 continue
             for ordre in a.ordres if a.ordres is not None else [None]:
                 try:
-                    lectures.append(lecture.lire_officiel(c, texte, serveur, a.modele) if ordre is None
-                                    else lecture.lire(c, texte, serveur, a.modele, ordre))
-                    print(f"{ticker} : {lectures[-1].secondes} s", flush=True)
+                    if ordre is None:
+                        x = lecture.lire_officiel(c, texte, serveur, a.modele, conditions)
+                    else:
+                        x = lecture.lire(c, texte, serveur, a.modele, ordre, conditions)
                 except Panne:
                     raise
                 except Alerte as e:
-                    alertes.append(f"{ticker}{'' if ordre is None else f' ordre {ordre + 1}'} : {e}")
-    a.sortie.parent.mkdir(parents=True, exist_ok=True)
-    a.sortie.write_text("".join(x.en_ligne() + "\n" for x in lectures), encoding="utf-8")
-    a.sortie.with_suffix(".alertes.txt").write_text("".join(x + "\n" for x in alertes), encoding="utf-8")
-    print(f"{len(lectures)} lecture(s), {len(alertes)} alerte(s)")
+                    alertes.write(f"{ticker}{'' if ordre is None else f' ordre {ordre + 1}'} : {e}\n")
+                    continue
+                sortie.write(x.en_ligne() + "\n")
+                n += 1
+                print(f"{ticker} : {x.secondes} s", flush=True)
+    print(f"{n} lecture(s)")
 
 
 def _dossier_du_lot(lot: int) -> Path:
@@ -113,6 +133,7 @@ def _tirer(a: argparse.Namespace) -> None:
         sec.entreprises(LISTE_ESSAI), a.lot, essais.deja_vus(RACINE, a.lot), a.debut, a.fin, os.environ.get("SEC_CONTACT", ""))
     dossier = _dossier_du_lot(a.lot)
     essais.ecrire_tirage(dossier / "tirage.csv", lot)
+    gel.ecrire_etat(RACINE, dossier, a.debut, a.fin)
     (dossier / "remplacements.txt").write_text("".join(x + "\n" for x in remplaces), encoding="utf-8")
     (dossier / "feuille_brice.csv").write_text(essais.feuille(lot), encoding="utf-8")
     print(json.dumps([x.communique.cik for x in lot]))
@@ -130,23 +151,17 @@ def _mesurer(a: argparse.Namespace) -> None:
     notes = dossier / "notes_brice.csv"
     if not notes.exists() or not _enregistre(notes):
         raise Alerte("enregistre d'abord les notes de Brice dans un commit : elles doivent être fixées avant toute comparaison")
-    brice, tirage, mesures = essais.lire_feuille(notes.read_text(encoding="utf-8")), essais.lire_tirage(dossier / "tirage.csv"), {}
-    for f in sorted(dossier.glob("lectures-*.jsonl")):
-        lectures = [lecture.Lecture.depuis_ligne(x) for x in f.read_text(encoding="utf-8").splitlines()]
-        essais.verifier_lot(tirage, lectures)
-        mesures[f.stem.removeprefix("lectures-")] = essais.mesurer(lectures, brice)
-    choix = essais.choisir(mesures)
-    resultat = {"lot": a.lot, "seuils": essais.SEUILS, "modeles": mesures, "choix": choix}
+    resultat = essais.mesurer_lot(dossier)
     (dossier / "mesures.json").write_text(json.dumps(resultat, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
-    texte = essais.tableau(mesures, choix)
+    texte = essais.tableau(resultat)
     (dossier / "mesures.md").write_text(texte, encoding="utf-8")
     print(texte)
 
 
 def _liste(a: argparse.Namespace) -> None:
-    contenu = gel.composer_liste(a.constituants.read_text(encoding="utf-8"), gel.lire_tailles(a.tailles.read_text(encoding="utf-8")))
+    contenu, sans_taille = gel.composer_liste(a.constituants.read_text(encoding="utf-8"), gel.lire_tailles(a.tailles.read_text(encoding="utf-8")))
     (RACINE / "gel/entreprises.csv").write_text(contenu, encoding="utf-8")
-    print(f"{len(contenu.splitlines()) - 1} entreprises")
+    print(f"{len(contenu.splitlines()) - 1} entreprises, dont {len(sans_taille)} sans valeur en bourse connue : {', '.join(sans_taille)}")
 
 
 def _verifier(a: argparse.Namespace) -> None:
@@ -163,7 +178,7 @@ def _fichiers(a: argparse.Namespace) -> None:
 COMMANDES = {
     "reconnaissance": _reconnaissance, "lire": _lire, "tirer": _tirer, "mesurer": _mesurer, "liste": _liste, "verifier": _verifier, "fichiers": _fichiers,
     "geler": lambda a: gel.geler(RACINE, a.modele),
-    "reparer": lambda a: gel.reparer(RACINE, a.fichiers, a.motif, os.environ.get("SEC_CONTACT", "")),
+    "reparer": lambda a: gel.reparer(RACINE, a.fichiers, a.motif, os.environ.get("SEC_CONTACT", ""), a.relectures),
 }
 
 

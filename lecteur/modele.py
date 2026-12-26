@@ -1,6 +1,7 @@
 """Le modèle figé : fichiers vérifiés par leur empreinte, serveur local, question et probabilité de chaque note."""
 
 import hashlib
+import json
 import math
 import os
 import socket
@@ -16,7 +17,7 @@ from pathlib import Path
 import requests
 import yaml
 
-from lecteur import RACINE, Alerte, Panne, modele_config
+from lecteur import RACINE, Alerte, Panne, modele_config, reglages
 
 COPIE = "https://github.com/briceperrout/agent-lecteur-resultats/releases/download/gel"
 DEMARRAGE = 600  # secondes laissées au modèle pour se charger
@@ -37,6 +38,13 @@ def llama_config() -> dict:
 
 class Absent(requests.RequestException):
     """Le fichier demandé n'existe pas à cette adresse."""
+
+
+def conditions(nom: str, processeur: str | None = None) -> str:
+    """Empreinte de tout ce qui règle le calcul : modèle, réglages, programme, famille de processeur."""
+    c = llama_config()
+    tout = {"modele": modele_config(nom), "reglages": reglages(), "programme": c | {"processeur": processeur or c["processeur"]}}
+    return hashlib.sha256(json.dumps(tout, sort_keys=True).encode()).hexdigest()
 
 
 def _flux(url: str) -> Iterator[bytes]:

@@ -43,6 +43,15 @@ def _parcourir(noeud: Tag, dans_cellule: bool, morceaux: list[str]) -> None:
             morceaux.append(separateur)
 
 
+def _brut(source: str) -> str:
+    page = BeautifulSoup(source, "lxml")
+    for balise in page.find_all(INVISIBLES) + page.find_all(style=CACHE):
+        balise.decompose()
+    morceaux: list[str] = []
+    _parcourir(page, False, morceaux)
+    return "".join(morceaux)
+
+
 def _ligne(brute: str) -> str:
     cellules = (re.sub(r"\s+", " ", c).strip() for c in brute.split(CELLULE))
     return " | ".join(c for c in cellules if c)
@@ -54,12 +63,10 @@ def texte(contenu: bytes) -> str:
     if enveloppe := re.search(r"<DOCUMENT>.*?<TEXT>(.*?)(</TEXT>|\Z)", source, re.S | re.I):
         source = enveloppe[1]
     if re.search(r"<(html|body|p|div|table|font|br|img)\b", source, re.I):
-        page = BeautifulSoup(source, "lxml")
-        for balise in page.find_all(INVISIBLES) + page.find_all(style=CACHE):
-            balise.decompose()
-        morceaux: list[str] = []
-        _parcourir(page, False, morceaux)
-        brut = "".join(morceaux)
+        try:
+            brut = _brut(source)
+        except RecursionError:
+            raise Alerte("communiqué mal formé : page trop imbriquée") from None
     else:
         brut = source.replace("\n", SAUT)
     lignes = [ligne for brute in brut.split(SAUT) if (ligne := _ligne(brute))]

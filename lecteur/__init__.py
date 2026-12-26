@@ -16,6 +16,10 @@ class Panne(Alerte):
 
 
 def _modeles() -> dict:
+    """Avant le gel, les candidats. Après, le seul modèle gelé : `modeles.yaml` n'est plus jamais lu."""
+    if (RACINE / "gel/empreintes.json").exists():
+        gele = yaml.safe_load((RACINE / "gel/modele.yaml").read_text(encoding="utf-8"))
+        return {gele.pop("nom"): gele, "reglages": gele.pop("reglages")}
     return yaml.safe_load((RACINE / "modeles.yaml").read_text(encoding="utf-8"))
 
 

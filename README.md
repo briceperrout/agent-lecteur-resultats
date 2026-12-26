@@ -12,8 +12,17 @@ Portefeuille fictif, pas un conseil d'investissement.
 ## Premières mesures (26 décembre 2026)
 
 - **Collecte :** 491 communiqués trouvés pour 500 entreprises, du 31 août au 29 novembre 2026. 490 textes lisibles, 6 000 mots environ au milieu de la liste. Liste d'essai : `datasets/s-and-p-500-companies`, commit `328d403`.
-- **Machines :** huit lectures d'Apple et de Caterpillar, sur trois processeurs différents. À famille de calcul égale, les réponses sont identiques au caractère près.
-- **Temps par communiqué :** 3 à 9 minutes avec Qwen, 5 à 10 minutes avec Gemma, en calcul automatique.
+- **Machines :** huit lectures d'Apple et de Caterpillar, sur trois processeurs différents. Avec les mêmes instructions de calcul, les réponses sont identiques au caractère près. Avec d'autres, elles changent : pour Apple, le total de Gemma passe de 0,72 à 1,61. Toutes les machines utilisent donc les mêmes (`processeur: haswell` dans `llama.yaml`).
+- **Temps par communiqué avec ce réglage :** 5 à 12 minutes avec Qwen, 14 à 27 minutes avec Gemma.
+
+## Conduite d'un essai
+
+1. Pousser le code sur la branche `lancer/essais-1`. Les lectures arrivent sur la branche `resultats/lot-1`. Pour un lot 2, le dossier `essais/lot-1` doit déjà être dans le code.
+2. Brice remplit `feuille_brice.csv` sans ouvrir les lectures. Elle est enregistrée sous `essais/lot-1/notes_brice.csv`, dans un commit.
+3. `python -m lecteur mesurer --lot 1`
+4. Si un modèle est retenu : `liste`, puis `geler`, puis la branche `lancer/gel` pour garder une copie du modèle.
+
+Une fois les règles gelées, `python -m lecteur verifier` signale tout changement, et une lecture officielle refuse de tourner. Corriger le code demande `reparer`, qui refait les cent lectures d'essai et refuse si une note change.
 
 ## Tests
 

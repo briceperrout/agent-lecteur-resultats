@@ -19,6 +19,7 @@ class Lecture:
     empreinte: str  # du texte complet, avant la coupe
     coupe: bool
     donnes: int  # caractères donnés au modèle
+    conditions: str  # empreinte du modèle, des réglages et du programme
     question: str  # empreinte de la consigne et du format, tels qu'envoyés
     notes: list[Note]
     total: float
@@ -46,7 +47,7 @@ class Lecture:
         return cls(**d)
 
 
-def lire(communique: Communique, texte: str, serveur, modele: str, ordre: int = 0) -> Lecture:
+def lire(communique: Communique, texte: str, serveur, modele: str, ordre: int = 0, conditions: str = "") -> Lecture:
     """Une seule lecture. Une citation fausse est signalée dans les notes, pas corrigée."""
     donne, coupe = couper(neutraliser(texte), serveur.reglages["limite_texte"], serveur.compter)
     criteres = ORDRES[ordre]
@@ -55,7 +56,7 @@ def lire(communique: Communique, texte: str, serveur, modele: str, ordre: int = 
     if len(r.probabilites) != len(criteres):
         raise Alerte("réponse incomplète : une note manque")
     notes = controler(r.texte, dict(zip(criteres, r.probabilites, strict=True)), donne, criteres)
-    return Lecture(communique, modele, ordre, empreinte(texte), coupe, len(donne), empreinte(question + format_impose),
+    return Lecture(communique, modele, ordre, empreinte(texte), coupe, len(donne), conditions, empreinte(question + format_impose),
                    notes, total(notes), r.texte, r.probabilites, r.secondes)
 
 
@@ -63,20 +64,27 @@ def rejouer(lecture: Lecture, texte: str) -> str | None:
     """Refaire, sans le modèle, tout ce qui entoure sa réponse archivée. Renvoie l'écart trouvé, ou rien."""
     if empreinte(texte) != lecture.empreinte:
         return "le texte extrait a changé"
-    donne, criteres = neutraliser(texte)[:lecture.donnes], ORDRES[lecture.ordre]
+    # La limite en jetons demande le modèle. En caractères, la même coupe doit retomber sur la même longueur.
+    donne, coupe = couper(neutraliser(texte), lecture.donnes, len)
+    if len(donne) != lecture.donnes or coupe != lecture.coupe:
+        return "la coupe du texte a changé"
+    criteres = ORDRES[lecture.ordre]
     if empreinte(consigne(donne, criteres) + grammaire(criteres)) != lecture.question:
         return "la question posée au modèle a changé"
-    if controler(lecture.reponse, dict(zip(criteres, lecture.probabilites, strict=True)), donne, criteres) != lecture.notes:
+    notes = controler(lecture.reponse, dict(zip(criteres, lecture.probabilites, strict=True)), donne, criteres)
+    if notes != lecture.notes:
         return "les notes ont changé"
+    if total(notes) != lecture.total:
+        return "le total a changé"
     return None
 
 
-def lire_officiel(communique: Communique, texte: str, serveur, modele: str) -> Lecture:
+def lire_officiel(communique: Communique, texte: str, serveur, modele: str, conditions: str = "") -> Lecture:
     """Lecture qui compte : une seule relecture, avec le deuxième ordre, puis l'entreprise est écartée."""
     motif = ""
     for ordre in (0, 1):
         try:
-            lecture = lire(communique, texte, serveur, modele, ordre)
+            lecture = lire(communique, texte, serveur, modele, ordre, conditions)
         except Panne:
             raise
         except Alerte as a:

@@ -107,3 +107,14 @@ def test_rejouer_sans_le_modele(monkeypatch):
     monkeypatch.undo()
     monkeypatch.setattr("lecteur.lecture.controler", lambda *a: [])
     assert rejouer(r, TEXTE) == "les notes ont changé"
+
+
+def test_rejouer_compare_aussi_le_total_et_la_coupe(monkeypatch):
+    s = FauxServeur(reponse(ORDRES[0]))
+    s.reglages = {"limite_texte": 20}
+    r = lire(C, TEXTE, s, "qwen")
+    monkeypatch.setattr("lecteur.lecture.total", lambda notes: 10.0)
+    assert rejouer(r, TEXTE) == "le total a changé"
+    monkeypatch.undo()
+    monkeypatch.setattr("lecteur.lecture.couper", lambda t, limite, compter: (t[:50], True))
+    assert rejouer(r, TEXTE) == "la coupe du texte a changé"

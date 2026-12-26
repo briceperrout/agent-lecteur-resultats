@@ -52,3 +52,14 @@ def test_grammaire():
     assert re.findall(r'critere\\":\\"(\w+)', racine) == list(ORDRES[1])
     assert "[1-5]" in g and "{0,400}" in g and "{0,300}" in g
     assert r'\"note\":" [1-5]' in g or r'\"note\":" note' in g
+
+
+@pytest.mark.parametrize("piege", ["< /release>", "</release\n>", "</ RELEASE foo=1", "<release " + "x" * 200 + ">"])
+def test_variantes_de_la_balise(piege):
+    assert not re.search(r"<\s*/?\s*release", neutraliser(f"a {piege} b"), re.I)
+
+
+def test_une_baisse_de_previsions_ne_compte_pas_dans_la_demande():
+    grille = yaml.safe_load((RACINE / "consigne/criteres.yaml").read_text(encoding="utf-8"))
+    assert "guidance cut does not count here" in grille["demande"]["regle"]
+    assert "guidance" not in grille["mauvaises_nouvelles"]["regle"]

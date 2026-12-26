@@ -34,8 +34,12 @@ def _presente(citation: str, texte_normalise: str) -> bool:
     if len([m for m in c.split() if re.search(r"\w", m)]) < MOTS_MINIMUM:
         return False
     debut = r"(?<!\w)" if re.match(r"\w", c) else ""
+    if re.match(r"\d", c):
+        debut += r"(?<!\d[.,])(?<![$€£(-])"  # ni « 234 » dans « 1,234 », ni « 5 % » dans « -5 % »
     arretee = len(citation) >= CITATION_MAX  # le format a coupé la citation : son dernier mot peut être incomplet
     fin = r"(?!\w)" if re.search(r"\w$", c) and not arretee else ""
+    if re.search(r"\d$", c) and not arretee:
+        fin += r"(?![.,]\d|\s?%)"
     return re.search(debut + re.escape(c) + fin, texte_normalise) is not None
 
 
@@ -53,6 +57,7 @@ def _lire(reponse: str, ordre: tuple[str, ...]) -> list[dict]:
             raise ValueError
         if not all(type(x["note"]) is int and 1 <= x["note"] <= 5 and isinstance(x["citation"], str) for x in lignes):
             raise ValueError
+        json.dumps(lignes, ensure_ascii=False).encode("utf-8")  # caractère isolé, impossible à enregistrer
     except (ValueError, KeyError, TypeError):
         raise Alerte("réponse mal formée ou incomplète") from None
     return lignes

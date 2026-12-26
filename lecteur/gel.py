@@ -9,21 +9,25 @@ import hashlib
 import io
 import json
 from collections.abc import Callable
-from datetime import datetime, timezone
+from dataclasses import replace
+from datetime import date, datetime, timezone
 from pathlib import Path
 
 import yaml
 
 from lecteur import Alerte, extraction
-from lecteur.essais import lire_tirage
+from lecteur.essais import lire_tirage, mesurer_lot
 from lecteur.lecture import Lecture, rejouer
-from lecteur.sec import recuperer
+from lecteur.modele import conditions
+from lecteur.sec import dernier_communique, recuperer
 
-REGLES = ("gel/regles.yaml", "gel/entreprises.csv", "gel/modele.yaml", "llama.yaml", "contraintes.txt",
-          "docs/superpowers/specs/2026-12-26-agent-lecteur-resultats-design.md")
+SPEC = "docs/superpowers/specs/2026-12-26-agent-lecteur-resultats-design.md"
+REGLES = ("gel/regles.yaml", "gel/entreprises.csv", "gel/modele.yaml", "llama.yaml", "contraintes.txt", SPEC)
 DOSSIER_REGLES = "consigne"
-CODE = tuple(f"lecteur/{n}.py" for n in ("sec", "extraction", "consigne", "controle", "modele", "lecture"))
+CODE = tuple(f"lecteur/{n}.py" for n in ("__init__", "sec", "extraction", "consigne", "controle", "modele", "lecture"))
+PARLE_AU_MODELE = {f"lecteur/{n}.py" for n in ("__init__", "modele", "lecture")}  # refaire les notes sans le modèle n'y suffit pas
 REGISTRE, REPARATIONS = "gel/empreintes.json", "gel/reparations.jsonl"
+ENTREPRISES_MINIMUM = 200
 
 
 def _empreinte(chemin: Path) -> str:
@@ -34,8 +38,26 @@ def _maintenant() -> str:
     return datetime.now(timezone.utc).isoformat(timespec="seconds")
 
 
+def _consignes(racine: Path) -> set[str]:
+    return {f"{DOSSIER_REGLES}/{f.name}" for f in (racine / DOSSIER_REGLES).iterdir() if not f.name.startswith(".")}
+
+
 def _regles(racine: Path) -> set[str]:
-    return set(REGLES) | {f"{DOSSIER_REGLES}/{f.name}" for f in (racine / DOSSIER_REGLES).iterdir() if not f.name.startswith(".")}
+    return set(REGLES) | _consignes(racine)
+
+
+def etat(racine: Path) -> dict[str, str]:
+    """Empreinte de tout ce qui décide d'une note. Enregistrée au tirage, comparée au moment du gel."""
+    return {f: _empreinte(racine / f) for f in sorted({"modeles.yaml", "llama.yaml", "contraintes.txt", *CODE} | _consignes(racine))}
+
+
+def ecrire_etat(racine: Path, dossier: Path, debut_exclu: date, fin_incluse: date) -> None:
+    contenu = {"debut_exclu": debut_exclu.isoformat(), "fin_incluse": fin_incluse.isoformat(), "fichiers": etat(racine)}
+    (dossier / "etat.json").write_text(json.dumps(contenu, indent=2) + "\n", encoding="utf-8")
+
+
+def _pieces(lot: int, modele: str) -> list[str]:
+    return [f"essais/lot-{lot}/{n}" for n in ("tirage.csv", "etat.json", f"lectures-{modele}.jsonl", "notes_brice.csv", "mesures.json")]
 
 
 def _dernier_lot(racine: Path) -> int:
@@ -47,20 +69,27 @@ def _dernier_lot(racine: Path) -> int:
 
 def _verifier_essai(racine: Path, modele: str) -> int:
     lot = _dernier_lot(racine)
-    fichier = racine / f"essais/lot-{lot}/mesures.json"
-    if not fichier.exists():
+    dossier = racine / f"essais/lot-{lot}"
+    if not (dossier / "mesures.json").exists():
         raise Alerte(f"aucune mesure pour le lot {lot}")
-    m = json.loads(fichier.read_text(encoding="utf-8"))
-    if m["choix"] != modele or not m["modeles"][modele]["reussi"]:
+    m = json.loads((dossier / "mesures.json").read_text(encoding="utf-8"))
+    if m != mesurer_lot(dossier):
+        raise Alerte(f"les mesures du lot {lot} ne correspondent plus à ses lectures : relance « mesurer »")
+    if m["choix"] != modele:
         raise Alerte(f"{modele} n'est pas le modèle retenu par le lot {lot} (choix : {m['choix'] or 'aucun'})")
+    avant, maintenant = json.loads((dossier / "etat.json").read_text(encoding="utf-8"))["fichiers"], etat(racine)
+    if changes := sorted(f for f in avant.keys() | maintenant.keys() if avant.get(f) != maintenant.get(f)):
+        raise Alerte(f"changé depuis l'essai, il faut un nouveau lot : {', '.join(changes)}")
+    if m["modeles"][modele]["conditions"] != conditions(modele):
+        raise Alerte("les lectures d'essai n'ont pas été faites avec les réglages à geler")
     return lot
 
 
 def _verifier_liste(racine: Path) -> None:
     fichier = racine / "gel/entreprises.csv"
     lignes = list(csv.DictReader(io.StringIO(fichier.read_text(encoding="utf-8")))) if fichier.exists() else []
-    if not lignes:
-        raise Alerte("gel/entreprises.csv : liste d'entreprises absente ou vide")
+    if len(lignes) < ENTREPRISES_MINIMUM:
+        raise Alerte(f"gel/entreprises.csv : {len(lignes)} entreprises, il en faut au moins {ENTREPRISES_MINIMUM}")
     for colonne in ("cik", "ticker", "rang_taille"):
         if len({x[colonne] for x in lignes}) != len(lignes):
             raise Alerte(f"gel/entreprises.csv : {colonne} en double dans la liste d'entreprises")
@@ -75,16 +104,22 @@ def lire_tailles(tableau: str) -> dict[int | str, float]:
     return tailles
 
 
-def composer_liste(constituants: str, tailles: dict[int | str, float]) -> str:
-    """Liste à geler, de la plus grosse valeur en bourse à la plus petite. Sans valeur connue : à la fin, par ordre alphabétique."""
+def composer_liste(constituants: str, tailles: dict[int | str, float]) -> tuple[str, list[str]]:
+    """Liste à geler, de la plus grosse valeur en bourse à la plus petite, et symboles sans valeur connue.
+
+    Ces derniers passent à la fin, par ordre alphabétique : le rang ne sert qu'à départager des totaux égaux.
+    """
     secondaires = {"GOOG", "FOX", "NWS"}  # deuxième classe d'actions d'une société déjà présente
     lignes = [(int(x["CIK"]), x["Symbol"], x["Security"]) for x in csv.DictReader(io.StringIO(constituants)) if x["Symbol"] not in secondaires]
-    lignes.sort(key=lambda x: (-tailles.get(x[0], tailles.get(x[1], 0)), x[1]))
+    def taille(x: tuple) -> float:
+        return tailles.get(x[0], tailles.get(x[1], 0))
+
+    lignes.sort(key=lambda x: (-taille(x), x[1]))
     b = io.StringIO()
     w = csv.writer(b, lineterminator="\n")
     w.writerow(["cik", "ticker", "nom", "rang_taille"])
     w.writerows([*x, rang] for rang, x in enumerate(lignes, 1))
-    return b.getvalue()
+    return b.getvalue(), [x[1] for x in lignes if not taille(x)]
 
 
 def geler(racine: Path, modele: str) -> None:
@@ -100,6 +135,7 @@ def geler(racine: Path, modele: str) -> None:
         "gele_le": _maintenant(), "modele": modele, "lot": lot,
         "regles": {f: _empreinte(racine / f) for f in sorted(_regles(racine))},
         "code": {f: _empreinte(racine / f) for f in CODE},
+        "essai": {f: _empreinte(racine / f) for f in _pieces(lot, modele)},
     }
     registre.write_text(json.dumps(contenu, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
 
@@ -124,37 +160,69 @@ def verifier(racine: Path) -> list[str]:
     """Écarts avec le gel. Rien avant le gel."""
     if not (racine / REGISTRE).exists():
         return []
-    regles, ecarts = _registre(racine)["regles"], []
+    registre = _registre(racine)
+    regles, ecarts = registre["regles"], []
     ecarts += [f"règle ajoutée : {f}" for f in sorted(_regles(racine) - regles.keys())]
     for f, valeur in regles.items():
         actuelle = _presente(racine, f)
         if actuelle != valeur:
             ecarts.append(f"règle {'absente' if actuelle is None else 'modifiée'} : {f}")
+    ecarts += [f"essai modifié : {f}" for f, valeur in registre["essai"].items() if _presente(racine, f) != valeur]
     ecarts += [f"code modifié sans réparation : {f}" for f, valeur in _code_attendu(racine).items() if _presente(racine, f) != valeur]
     return ecarts
 
 
-def _rejouer_le_lot(racine: Path, contact: str, telecharger: Callable) -> int:
-    g = _registre(racine)
-    dossier = racine / f"essais/lot-{g['lot']}"
-    textes = {x.communique.cik: extraction.texte(telecharger(x.communique.url, contact)) for x in lire_tirage(dossier / "tirage.csv")}
-    lectures = [Lecture.depuis_ligne(x) for x in (dossier / f"lectures-{g['modele']}.jsonl").read_text(encoding="utf-8").splitlines()]
+def _refus(ecart: str, ticker: str) -> Alerte:
+    return Alerte(f"réparation refusée, {ecart} pour {ticker} : ce serait une nouvelle stratégie")
+
+
+def _lectures(fichier: Path) -> list[Lecture]:
+    return [Lecture.depuis_ligne(x) for x in fichier.read_text(encoding="utf-8").splitlines()]
+
+
+def _rejouer_le_lot(racine: Path, lectures: list[Lecture], contact: str, telecharger: Callable, chercher: Callable) -> None:
+    """Refaire le choix du document, l'extraction, la question et les notes des cent lectures d'essai."""
+    dossier = racine / f"essais/lot-{_registre(racine)['lot']}"
+    periode = json.loads((dossier / "etat.json").read_text(encoding="utf-8"))
+    debut, fin = date.fromisoformat(periode["debut_exclu"]), date.fromisoformat(periode["fin_incluse"])
+    textes = {}
+    for x in lire_tirage(dossier / "tirage.csv"):
+        c = x.communique
+        if chercher(c.cik, c.ticker, debut, fin, contact) != c:
+            raise _refus("le document choisi a changé", c.ticker)
+        textes[c.cik] = extraction.texte(telecharger(c.url, contact))
     for x in lectures:
         if ecart := rejouer(x, textes[x.communique.cik]):
-            raise Alerte(f"réparation refusée, {ecart} pour {x.communique.ticker} : ce serait une nouvelle stratégie")
-    return len(lectures)
+            raise _refus(ecart, x.communique.ticker)
 
 
-def reparer(racine: Path, fichiers: list[str], motif: str, contact: str, telecharger: Callable = recuperer) -> None:
+def _comparer_les_relectures(archivees: list[Lecture], fichier: Path | None) -> None:
+    """Le code qui parle au modèle doit obtenir de lui exactement les mêmes réponses."""
+    nouvelles = _lectures(fichier) if fichier else []
+    if len({x.communique.cik for x in nouvelles}) < 2:
+        raise Alerte("ce fichier parle au modèle : il faut de vraies relectures d'au moins deux communiqués du lot gelé (--relectures)")
+    par_cle = {(x.communique, x.ordre): replace(x, secondes=0) for x in archivees}
+    for x in nouvelles:
+        if par_cle.get((x.communique, x.ordre)) != replace(x, secondes=0):
+            raise _refus("autre réponse ou autres réglages", x.communique.ticker)
+
+
+def reparer(
+    racine: Path, fichiers: list[str], motif: str, contact: str, relectures: Path | None = None,
+    telecharger: Callable = recuperer, chercher: Callable = dernier_communique,
+) -> None:
     """Accepter un changement de code qui ne change aucune note. À lancer avec le code déjà modifié."""
     if interdits := sorted(set(fichiers) - set(CODE)):
         raise Alerte(f"règle gelée, un changement crée une nouvelle stratégie : {', '.join(interdits)}")
-    attendu = _code_attendu(racine)
+    registre, attendu = _registre(racine), _code_attendu(racine)
     autres = [e for e in verifier(racine) if not any(e.endswith(f" : {f}") for f in fichiers)]
     if autres:
         raise Alerte(f"d'autres écarts restent à expliquer : {', '.join(autres)}")
-    n = _rejouer_le_lot(racine, contact, telecharger)
-    ligne = {"date": _maintenant(), "motif": motif, "lectures_rejouees": n,
+    lectures = _lectures(racine / f"essais/lot-{registre['lot']}/lectures-{registre['modele']}.jsonl")
+    if PARLE_AU_MODELE & set(fichiers):
+        _comparer_les_relectures(lectures, relectures)
+    _rejouer_le_lot(racine, lectures, contact, telecharger, chercher)
+    ligne = {"date": _maintenant(), "motif": motif, "lectures_rejouees": len(lectures),
              "fichiers": {f: {"avant": attendu[f], "apres": _empreinte(racine / f)} for f in fichiers}}
     with open(racine / REPARATIONS, "a", encoding="utf-8") as f:
         f.write(json.dumps(ligne, ensure_ascii=False) + "\n")

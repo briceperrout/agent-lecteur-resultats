@@ -29,8 +29,8 @@ jobs:
           cp originaux/llama-*/LICENSE copie/LICENSE-llama.cpp.txt
           curl -fsSL https://www.apache.org/licenses/LICENSE-2.0.txt -o copie/LICENSE-modele-Apache-2.0.txt
           rm -rf originaux
-          gh release create gel --target "$GITHUB_SHA" --title "Fichiers gelés" --notes "Copie de secours du modèle et de llama.cpp, sans aucune modification. Origine et empreintes : gel/modele.yaml et llama.yaml."
-          for f in copie/*; do gh release upload gel "$f"; done
+          gh release view gel > /dev/null 2>&1 || gh release create gel --target "$GITHUB_SHA" --title "Fichiers gelés" --notes "Copie de secours du modèle et de llama.cpp, sans aucune modification. Origine et empreintes : gel/modele.yaml et llama.yaml."
+          for f in copie/*; do gh release upload gel "$f" --clobber; done
           rm -rf copie
           python -m lecteur fichiers --modele "$MODELE" --dossier depuis-la-copie --copie-seule
         env:
