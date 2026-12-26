@@ -4,7 +4,7 @@ from pathlib import Path
 import pytest
 
 from lecteur import __main__ as commandes
-from lecteur import modele, sec
+from lecteur import Alerte, modele, sec
 from lecteur.lecture import Lecture
 
 HTML = ("<p>Vantel results</p>" + "<p>mot mot mot</p>" * 100).encode()
@@ -40,3 +40,21 @@ def test_lectures_enregistrees(faux, monkeypatch):
     sortie = faux / "lectures.jsonl"
     commandes.principal(["lire", "--modele", "qwen", "--cik", "320193", "--debut", "2026-08-30", "--fin", "2026-11-29", "--sortie", str(sortie)])
     assert Lecture.depuis_ligne(sortie.read_text()) == vraie
+
+
+def test_lire_un_lot_verifie_l_empreinte(faux):
+    from lecteur import essais, extraction
+    c = sec.Communique(320193, "AAPL", "0-26-1", datetime(2026, 11, 5, tzinfo=sec.NEW_YORK), "https://x")
+    essais.ecrire_tirage(faux / "tirage.csv", [essais.Tire(c, "Apple", "0" * 64)])
+    sortie = faux / "l.jsonl"
+    demande = ["lire", "--modele", "qwen", "--cik", "320193", "--tirage", str(faux / "tirage.csv"), "--ordres", "0", "--sortie", str(sortie)]
+    commandes.principal(demande)
+    assert "le texte a changé" in sortie.with_suffix(".alertes.txt").read_text()
+    essais.ecrire_tirage(faux / "tirage.csv", [essais.Tire(c, "Apple", extraction.empreinte(extraction.texte(HTML)))])
+    commandes.principal(demande)
+    assert "réponse" in sortie.with_suffix(".alertes.txt").read_text()
+
+
+def test_lire_sans_periode_ni_tirage(faux):
+    with pytest.raises(Alerte, match="--debut"):
+        commandes.principal(["lire", "--modele", "qwen", "--cik", "320193", "--sortie", str(faux / "l.jsonl")])
