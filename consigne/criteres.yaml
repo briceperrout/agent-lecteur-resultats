@@ -1,0 +1,42 @@
+# Traduction de la grille validée par Brice le 26 décembre 2026 (annexe A du plan 1).
+# Notes internes de 1 à 5 : 1 = -2, 2 = -1, 3 = 0, 4 = +1, 5 = +2.
+previsions:
+  titre: Management guidance
+  regle: Compare the new guidance with management's own previous guidance, as stated in the release.
+  1: annual sales or profit guidance cut by 5% or more, or withdrawn. Example, "we are withdrawing our 2027 outlook".
+  2: guidance cut by less than 5%. Example, expected earnings per share of $4.90 instead of $5.00.
+  3: guidance maintained, one item raised and another cut, or guidance given with no comparison. Example, "we reaffirm our outlook".
+  4: guidance raised by less than 5%. Example, $5.10 instead of $5.00.
+  5: guidance raised by 5% or more, with nothing cut. Example, $5.40 instead of $5.00.
+demande:
+  titre: Demand ahead
+  regle: Look at orders, backlog, bookings and customers. Past sales growth does not count.
+  1: clear drop of 10% or more, or a slowdown described as lasting. Example, "backlog declined 15%".
+  2: limited signs of weakness. Example, "some customers are delaying orders".
+  3: stable, or mixed signs. Example, "demand remains in line with our expectations".
+  4: limited signs of growth. Example, "backlog grew 4%".
+  5: clear rise of 10% or more, or an announced acceleration. Example, "orders increased 22%".
+benefice:
+  titre: Quality of earnings
+  regle: Ask whether profit comes from the business itself or from one-time items. "Reported" means GAAP.
+  1: without a one-time gain, profit would have fallen or been a loss. Example, profit up only because a building was sold.
+  2: one-time items clearly help, or adjusted profit rises while reported profit falls. Example, adjusted profit +8%, reported profit -5%.
+  3: a mix with no dominant item. Example, one-time gains and charges that offset each other.
+  4: profit comes mostly from the business. Example, few adjustments and reported profit up.
+  5: reported profit rises thanks to the business, and operating cash flow rises too. Example, profit +12%, operating cash flow +15%.
+marges:
+  titre: Margins
+  regle: Use gross or operating margin, compared with the same period one year earlier.
+  1: down 2 percentage points or more, for a reason presented as lasting. Example, margin from 18% to 15% because of lower prices.
+  2: a smaller drop, or a temporary reason. Example, margin from 18% to 17%.
+  3: a change of less than half a point. Example, margin from 18.0% to 18.2%.
+  4: a smaller rise, or a temporary reason. Example, margin from 18% to 19%.
+  5: up 2 percentage points or more, for a reason presented as lasting. Example, margin from 18% to 21% thanks to more efficient plants.
+mauvaises_nouvelles:
+  titre: Bad news
+  regle: Look for impairments, lawsuits, investigations, recalls, closures and lost customers. An impairment counts here only. A guidance cut never counts here.
+  1: serious, with a sizeable stated effect, such as an impairment, a lawsuit, an investigation, a recall or the loss of a major customer. Example, "a $1.2 billion impairment charge".
+  2: a real but limited problem. Example, one site closed, or a small restructuring charge.
+  3: none, or minor. Example, the usual currency effect.
+  4: a known problem is easing. Example, "the impact of the strike is fading".
+  5: a major problem is over. Example, "a final settlement that ends the litigation".
