@@ -117,7 +117,8 @@ def test_un_modele_en_defaut_n_empeche_pas_de_mesurer_l_autre(projet, defaut, mo
 def test_le_correcteur_est_nomme_dans_les_mesures(projet):
     """Si quelqu'un d'autre que Brice a noté, le résultat le dit."""
     d, enregistrer = projet
-    (d / "notes_brice.csv").rename(d / "notes_claude.csv")
+    for f in [*d.glob("notes_brice.csv"), *d.glob("pertinence_brice-*.csv")]:
+        f.rename(d / f.name.replace("brice", "claude"))
     enregistrer()
     mesurer()
     assert json.loads((d / "mesures.json").read_text())["correcteur"] == "claude"
@@ -131,3 +132,38 @@ def test_un_seul_correcteur_par_lot(projet):
     enregistrer()
     with pytest.raises(Alerte, match="une seule feuille"):
         mesurer()
+
+
+def test_feuille_de_pertinence(projet):
+    """Cinquante citations : les dix communiqués du correcteur, lecture officielle seulement."""
+    d, _ = projet
+    lignes = essais.feuille_pertinence(d, "gemma").splitlines()
+    assert lignes[0] == "cik,entreprise,critere,note,citation,raison,justifie" and len(lignes) == 51
+
+
+@pytest.mark.parametrize("non, taux, reussi", [(0, 1.0, True), (5, 0.9, True), (6, 0.88, False)])
+def test_pertinence(projet, non, taux, reussi):
+    d, enregistrer = projet
+    faux.juger(d, "gemma", non)
+    enregistrer()
+    mesurer()
+    m = json.loads((d / "mesures.json").read_text())["modeles"]["gemma"]
+    assert (m["pertinence"], m["reussi"]) == (taux, reussi)
+
+
+def test_pertinence_pas_encore_jugee(projet):
+    d, enregistrer = projet
+    (d / "pertinence_brice-gemma.csv").unlink()
+    enregistrer()
+    mesurer()
+    m = json.loads((d / "mesures.json").read_text())
+    assert m["modeles"]["gemma"]["pertinence"] is None and m["choix"] == "qwen" and "à juger" in (d / "mesures.md").read_text()
+
+
+@pytest.mark.parametrize("abime", [lambda t: t.replace(",oui", ",", 1), lambda t: "\n".join(t.splitlines()[:-1]), lambda t: t.replace("Orders increased", "Orders fell", 1)])
+def test_jugement_incomplet_ou_d_une_autre_lecture(projet, abime):
+    d, _ = projet
+    f = d / "pertinence_brice-gemma.csv"
+    f.write_text(abime(f.read_text()))
+    m = essais.mesurer_lot(d)["modeles"]["gemma"]
+    assert m["reussi"] is False and "pertinence" in m["motif"]

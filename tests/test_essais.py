@@ -70,15 +70,17 @@ def test_accord_exige_les_memes_entreprises():
 
 def test_mesurer():
     brice = {c: c for c in range(1, 11)}
-    m = essais.mesurer(lot(secondes=360.0), brice)
-    assert m == {"citations": 1.0, "stabilite": 1.0, "classement": 1.0, "accord": 10, "secondes": 360.0, "coupes": 0, "non_dit": 0.8, "reussi": True}
-    assert not essais.mesurer(lot(fausse=True), brice)["reussi"]
+    m = essais.mesurer(lot(secondes=360.0), brice, 0.98)
+    assert m == {"citations": 1.0, "stabilite": 1.0, "classement": 1.0, "pertinence": 0.98, "accord": 10, "secondes": 360.0, "coupes": 0, "non_dit": 0.8, "reussi": True}
+    assert not essais.mesurer(lot(fausse=True), brice, 0.98)["reussi"]
 
 
-@pytest.mark.parametrize("citations, stabilite, classement, reussi", [
-    (0.95, 0.8, 0.8, True), (0.9499, 0.9, 1.0, False), (1.0, 0.7999, 1.0, False), (1.0, 1.0, 0.7999, False)])
-def test_seuils(citations, stabilite, classement, reussi):
-    assert essais.reussi({"citations": citations, "stabilite": stabilite, "classement": classement, "accord": 0}) is reussi
+@pytest.mark.parametrize("citations, stabilite, classement, pertinence, reussi", [
+    (0.95, 0.8, 0.8, 0.9, True), (0.9499, 0.9, 1.0, 1.0, False), (1.0, 0.7999, 1.0, 1.0, False), (1.0, 1.0, 0.7999, 1.0, False),
+    (1.0, 1.0, 1.0, 0.8999, False), (1.0, 1.0, 1.0, None, False)])
+def test_seuils(citations, stabilite, classement, pertinence, reussi):
+    m = {"citations": citations, "stabilite": stabilite, "classement": classement, "pertinence": pertinence, "accord": 0}
+    assert essais.reussi(m) is reussi
 
 
 def test_classement():

@@ -3,7 +3,7 @@ import json
 from datetime import date
 
 from lecteur import essais, modele
-from lecteur.consigne import CRITERES, ORDRES
+from lecteur.consigne import ORDRES
 from lecteur.extraction import texte
 from lecteur.lecture import lire
 from lecteur.modele import Reponse
@@ -44,6 +44,13 @@ class Serveur:
         return Reponse(json.dumps(contenu), [{1: 1 - p, 5: p}] * 5, 300.0)
 
 
+def juger(dossier, modele, non=0):
+    """Jugement de pertinence rempli : tout justifie la note, sauf les `non` premières lignes."""
+    lignes = essais.feuille_pertinence(dossier, modele).splitlines()
+    (dossier / f"pertinence_brice-{modele}.csv").write_text(
+        "\n".join([lignes[0], *(x + ("non" if i < non else "oui") for i, x in enumerate(lignes[1:]))]) + "\n", encoding="utf-8")
+
+
 def creer(racine, lot=1, modeles=("qwen", "gemma")):
     dossier = racine / f"essais/lot-{lot}"
     tires, _ = essais.composer(LISTE, lot, set(), DEBUT, FIN, "a@b", chercher, telecharger)
@@ -65,5 +72,6 @@ def creer(racine, lot=1, modeles=("qwen", "gemma")):
             reste += cinq[-1]
         notes.append(x.rstrip(",") + "".join(f",{n}" for n in cinq))
     (dossier / "notes_brice.csv").write_text("\n".join([lignes[0], *notes]) + "\n", encoding="utf-8")
-    assert CRITERES
+    for m in modeles:
+        juger(dossier, m)
     return dossier, tires

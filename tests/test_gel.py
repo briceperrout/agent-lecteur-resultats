@@ -86,7 +86,7 @@ def test_regle_supprimee_ou_ajoutee(projet):
     assert gel.verifier(projet) == ["règle ajoutée : consigne/autre.txt", "règle absente : consigne/criteres.yaml"]
 
 
-@pytest.mark.parametrize("nom", ["tirage.csv", "lectures-gemma.jsonl", "notes_brice.csv", "mesures.json", "etat.json"])
+@pytest.mark.parametrize("nom", ["tirage.csv", "lectures-gemma.jsonl", "notes_brice.csv", "mesures.json", "etat.json", "pertinence_brice-gemma.csv"])
 def test_les_pieces_de_l_essai_sont_gelees(projet, nom):
     gel.geler(projet, "gemma")
     (projet / "essais/lot-2" / nom).write_text("")

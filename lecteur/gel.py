@@ -58,7 +58,8 @@ def ecrire_etat(racine: Path, dossier: Path, debut_exclu: date, fin_incluse: dat
 
 def _pieces(racine: Path, lot: int, modele: str) -> list[str]:
     notes = feuille_notee(racine / f"essais/lot-{lot}").name
-    return [f"essais/lot-{lot}/{n}" for n in ("tirage.csv", "etat.json", f"lectures-{modele}.jsonl", notes, "mesures.json")]
+    pertinence = f"{notes.removesuffix('.csv').replace('notes_', 'pertinence_')}-{modele}.csv"
+    return [f"essais/lot-{lot}/{n}" for n in ("tirage.csv", "etat.json", f"lectures-{modele}.jsonl", notes, pertinence, "mesures.json")]
 
 
 def _dernier_lot(racine: Path) -> int:

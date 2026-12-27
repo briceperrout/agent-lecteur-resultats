@@ -25,7 +25,7 @@ from lecteur.sec import NEW_YORK, Communique, Entreprise, dernier_communique, re
 
 COMMUNIQUES = 20
 NOTES_DE_BRICE = 10
-SEUILS = {"citations": 0.95, "stabilite": 0.8, "classement": 0.8}
+SEUILS = {"citations": 0.95, "stabilite": 0.8, "classement": 0.8, "pertinence": 0.9}
 GRAINE = 20261226
 RESERVE = 20  # remplaçantes possibles dans un lot
 VUS_AVANT = {320193, 18230}  # Apple et Caterpillar, lues pendant la mise au point
@@ -86,21 +86,22 @@ def classement(modele: dict[int, float], reference: dict[int, int]) -> float:
 
 
 def reussi(mesures: dict) -> bool:
-    return all(mesures[m] >= seuil for m, seuil in SEUILS.items())
+    return all(mesures[m] is not None and mesures[m] >= seuil for m, seuil in SEUILS.items())
 
 
-def mesurer(lectures: list[Lecture], brice: dict[int, int]) -> dict:
+def mesurer(lectures: list[Lecture], brice: dict[int, int], pertinence: float | None) -> dict:
     officielles = {x.communique.cik: x.total for x in lectures if x.ordre == 0 and x.communique.cik in brice}
     m = {
         "citations": round(taux_citations(lectures), 4),
         "stabilite": round(stabilite(lectures), 4),
         "classement": round(classement(officielles, brice), 4),
+        "pertinence": pertinence,
         "accord": accord(officielles, brice),
         "secondes": round(mean(x.secondes for x in lectures), 1),
         "coupes": len({x.communique.cik for x in lectures if x.coupe}),
         "non_dit": round(mean(n.citation.strip() == NON_DIT for x in lectures for n in x.notes), 3),
     }
-    exactes = {"citations": taux_citations(lectures), "stabilite": stabilite(lectures), "classement": classement(officielles, brice)}
+    exactes = {"citations": taux_citations(lectures), "stabilite": stabilite(lectures), "classement": classement(officielles, brice), "pertinence": pertinence}
     return m | {"reussi": reussi(exactes)}
 
 
@@ -212,6 +213,34 @@ def feuille_notee(dossier: Path) -> Path:
     return feuilles[0]
 
 
+COLONNES_PERTINENCE = ["cik", "entreprise", "critere", "note", "citation", "raison", "justifie"]
+
+
+def _citations_a_juger(dossier: Path, modele: str) -> list[list[str]]:
+    """Lecture officielle des dix communiqués du correcteur : cinquante notes, chacune avec sa citation."""
+    noms = {x.communique.cik: x.nom for x in lire_tirage(dossier / "tirage.csv")[:NOTES_DE_BRICE]}
+    lectures = [Lecture.depuis_ligne(x) for x in (dossier / f"lectures-{modele}.jsonl").read_text(encoding="utf-8").splitlines()]
+    par_cik = {x.communique.cik: x for x in lectures if x.ordre == 0}
+    return [[str(cik), nom, n.critere, f"{n.note:+d}", n.citation, n.raison] for cik, nom in noms.items() for n in par_cik[cik].notes]
+
+
+def feuille_pertinence(dossier: Path, modele: str) -> str:
+    b = io.StringIO()
+    csv.writer(b, lineterminator="\n").writerows([COLONNES_PERTINENCE, *([*x, ""] for x in _citations_a_juger(dossier, modele))])
+    return b.getvalue()
+
+
+def _pertinence(dossier: Path, correcteur: str, modele: str) -> float | None:
+    """Part des citations qui justifient leur note, d'après le correcteur. Rien tant qu'il n'a pas jugé."""
+    f = dossier / f"pertinence_{correcteur}-{modele}.csv"
+    if not f.exists():
+        return None
+    lignes = list(csv.reader(io.StringIO(f.read_text(encoding="utf-8"))))[1:]
+    if [x[:-1] for x in lignes] != _citations_a_juger(dossier, modele) or not {x[-1] for x in lignes} <= {"oui", "non"}:
+        raise Alerte("le jugement de pertinence est incomplet ou porte sur d'autres lectures")
+    return sum(x[-1] == "oui" for x in lignes) / len(lignes)
+
+
 def mesurer_lot(dossier: Path) -> dict:
     """Mesures de chaque modèle et choix. Un modèle dont les lectures sont incomplètes échoue, sans bloquer l'autre."""
     notes = feuille_notee(dossier)
@@ -220,7 +249,7 @@ def mesurer_lot(dossier: Path) -> dict:
     for f in sorted(dossier.glob("lectures-*.jsonl")):
         try:
             lectures = _lire_lectures(f, tires)
-            m = mesurer(lectures, brice) | {"conditions": lectures[0].conditions}
+            m = mesurer(lectures, brice, _pertinence(dossier, notes.stem.removeprefix("notes_"), f.stem.removeprefix("lectures-"))) | {"conditions": lectures[0].conditions}
         except Alerte as a:
             m = {"reussi": False, "motif": str(a)}
         mesures[f.stem.removeprefix("lectures-")] = m
@@ -228,14 +257,14 @@ def mesurer_lot(dossier: Path) -> dict:
 
 
 def tableau(resultat: dict) -> str:
-    lignes = [f"| Modèle | Citations exactes | Stabilité | Même classement que {resultat['correcteur'].capitalize()} | Même sens, pour information | Textes coupés | Non dit | Temps moyen | Réussi |", "|---" * 9 + "|"]
+    lignes = [f"| Modèle | Citations exactes | Stabilité | Même classement que {resultat['correcteur'].capitalize()} | Citations pertinentes | Même sens, pour information | Textes coupés | Non dit | Temps moyen | Réussi |", "|---" * 10 + "|"]
     motifs = []
     for n, m in resultat["modeles"].items():
         if "motif" in m:
-            lignes.append(f"| {n} |" + " – |" * 7 + " non |")
+            lignes.append(f"| {n} |" + " – |" * 8 + " non |")
             motifs.append(f"{n}, essai non valable : {m['motif']}")
             continue
         lignes.append(
-            f"| {n} | {m['citations']:.1%} | {m['stabilite']:.2f} | {m['classement']:.2f} | {m['accord']} sur {NOTES_DE_BRICE} | {m['coupes']} sur {COMMUNIQUES} "
+            f"| {n} | {m['citations']:.1%} | {m['stabilite']:.2f} | {m['classement']:.2f} | {'à juger' if m['pertinence'] is None else format(m['pertinence'], '.0%')} | {m['accord']} sur {NOTES_DE_BRICE} | {m['coupes']} sur {COMMUNIQUES} "
             f"| {m['non_dit']:.0%} | {m['secondes'] / 60:.0f} min | {'oui' if m['reussi'] else 'non'} |")
     return "\n".join([*lignes, "", *motifs, f"Modèle retenu : {resultat['choix'] or 'aucun'}", ""])
