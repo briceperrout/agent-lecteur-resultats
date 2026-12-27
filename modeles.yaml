@@ -9,7 +9,7 @@ gemma:
   revision: 29d097773436b69ff9feafd636ab4cf873786537
   fichier: gemma-4-12b-it-qat-q4_0.gguf
   sha256: 93567e57a8fe10b23569b9d9ec38cd005deedf71e29477c421a4b83f418a538b
-  reflexion: {arguments: {enable_thinking: true}, arret: "<channel|>", suite: "", limite: 1500}
+  reflexion: {arguments: {enable_thinking: true}, arret: "<channel|>", suite: "", limite: 2500}
 gptoss:
   depot: unsloth/gpt-oss-20b-GGUF
   revision: d449b42d93e1c2c7bda5312f5c25c8fb91dfa9b4

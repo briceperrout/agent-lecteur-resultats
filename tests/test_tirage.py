@@ -49,3 +49,13 @@ def test_tirage_enregistre_et_relu(tmp_path):
     assert essais.deja_vus(tmp_path) == essais.VUS_AVANT | {x.communique.cik for x in lot}
     assert essais.deja_vus(tmp_path, avant_le_lot=1) == essais.VUS_AVANT
     assert essais.deja_vus(tmp_path, avant_le_lot=2) == essais.deja_vus(tmp_path)
+
+
+def test_reglage_relit_seulement_les_communiques_deja_notes(tmp_path):
+    lots = {n: essais.composer(LISTE, n, set() if n == 1 else {1}, None, None, "a@b", chercher, lambda u, c: HTML)[0] for n in (1, 2)}
+    for n, lot in lots.items():
+        essais.ecrire_tirage(tmp_path / f"essais/lot-{n}/tirage.csv", lot)
+        (tmp_path / f"essais/lot-{n}/notes_claude.csv").write_text("x")
+    essais.ecrire_tirage(tmp_path / "essais/lot-3/tirage.csv", lots[1])  # pas encore noté
+    r = essais.composer_reglage(tmp_path, None, None, "a@b", chercher, lambda u, c: HTML)
+    assert [x.communique.cik for x in r] == list(dict.fromkeys(x.communique.cik for n in (1, 2) for x in lots[n][:10]))

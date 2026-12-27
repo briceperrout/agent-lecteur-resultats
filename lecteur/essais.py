@@ -132,6 +132,17 @@ def composer(
     raise Alerte(f"lot {lot} incomplet : trop d'entreprises sans communiqué lisible")
 
 
+def composer_reglage(racine: Path, debut_exclu: date, fin_incluse: date, contact: str,
+                     chercher: Callable = dernier_communique, telecharger: Callable = recuperer) -> list[Tire]:
+    """Communiqués déjà vus et déjà notés par le correcteur, relus avec le code actuel. Pour la mise au point seulement."""
+    vus = {}
+    for f in sorted(racine.glob("essais/lot-*/notes_*.csv")):
+        for x in lire_tirage(f.parent / "tirage.csv")[:NOTES_DE_BRICE]:
+            c = chercher(x.communique.cik, x.communique.ticker, debut_exclu, fin_incluse, contact)
+            vus[c.cik] = Tire(c, x.nom, empreinte(extraire(telecharger(c.url, contact))))
+    return list(vus.values())
+
+
 CHAMPS = ("cik", "ticker", "nom", "accession", "depose_le", "url", "empreinte")
 
 

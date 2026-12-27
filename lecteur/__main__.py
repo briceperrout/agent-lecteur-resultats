@@ -36,6 +36,8 @@ def _analyseur() -> argparse.ArgumentParser:
     ti = commandes.add_parser("tirer", help="tirer au sort les communiqués d'un lot d'essai")
     _periode(ti)
     ti.add_argument("--lot", type=int, required=True)
+    tr = commandes.add_parser("tirer-reglage", help="reprendre les communiqués déjà vus et déjà notés, pour une mise au point")
+    _periode(tr)
     me = commandes.add_parser("mesurer", help="mesurer un lot d'essai et choisir le modèle")
     me.add_argument("--lot", type=int, required=True)
     ls = commandes.add_parser("liste", help="composer la liste d'entreprises à geler")
@@ -140,6 +142,12 @@ def _tirer(a: argparse.Namespace) -> None:
     print(json.dumps([x.communique.cik for x in lot]))
 
 
+def _tirer_reglage(a: argparse.Namespace) -> None:
+    lot = essais.composer_reglage(RACINE, a.debut, a.fin, os.environ.get("SEC_CONTACT", ""))
+    essais.ecrire_tirage(RACINE / "essais/reglage/tirage.csv", lot)
+    print(json.dumps([x.communique.cik for x in lot]))
+
+
 def _enregistre(fichier: Path) -> bool:
     """Vrai si le fichier est dans un commit et n'a pas changé depuis."""
     def git(*arguments: str) -> str:
@@ -176,7 +184,7 @@ def _fichiers(a: argparse.Namespace) -> None:
 
 
 COMMANDES = {
-    "reconnaissance": _reconnaissance, "lire": _lire, "tirer": _tirer, "mesurer": _mesurer, "liste": _liste, "verifier": _verifier, "fichiers": _fichiers,
+    "reconnaissance": _reconnaissance, "lire": _lire, "tirer": _tirer, "tirer-reglage": _tirer_reglage, "mesurer": _mesurer, "liste": _liste, "verifier": _verifier, "fichiers": _fichiers,
     "geler": lambda a: gel.geler(RACINE, a.modele),
     "reparer": lambda a: gel.reparer(RACINE, a.fichiers, a.motif, os.environ.get("SEC_CONTACT", ""), a.relectures),
 }

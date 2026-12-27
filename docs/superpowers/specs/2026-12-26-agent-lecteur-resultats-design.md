@@ -119,6 +119,17 @@ Les communiqués d'essai viennent de la saison de novembre 2026. Ils servent à 
 - **Modèle :** Gemma seul. Qwen était trop loin du seuil des citations.
 - La consigne est mise au point sur les 20 communiqués du lot 1, déjà vus. Ils ne comptent plus comme essai.
 
+**Résultat du lot 2 (27 décembre 2026) : Gemma n'est pas retenu.** Stabilité 0,87, classement 0,94, mais 60 % seulement de citations pertinentes pour 90 % demandés. Le classement tenait en partie à la chance : 0,64 à 0,77 avec les autres ordres.
+
+**Lot 3, accepté par Brice le 27 décembre : ce sera le dernier.** S'il échoue, le départ passe à fin mai, avec les communiqués de la saison suivante. Aucun seuil ne change. Avant ce lot :
+
+- **Choix du document :** le dernier dépôt de la période qui contient de vrais résultats trimestriels, et non plus le dernier dépôt. Pour Expeditors, l'ancienne règle prenait une présentation aux investisseurs. Sur 500 entreprises, une seule est perdue (Apollo).
+- **Réflexion :** le modèle peut réfléchir par écrit avant de répondre. Sa réflexion est archivée.
+- **Consigne :** la façon d'appliquer chaque critère est précisée. La grille ne change pas.
+- **Texte lu :** 10 000 jetons au lieu de 8 000.
+- **Second candidat :** gpt-oss-20b, licence Apache 2.0, 13 minutes par communiqué. La date du jour que ce modèle reçoit est figée.
+- Les réglages se font sur les 20 communiqués déjà notés des lots 1 et 2.
+
 **Deux modèles essayés :** Qwen3.5-9B et Gemma 4 12B, tous deux sous licence Apache 2.0. On garde celui qui passe les trois essais avec la meilleure stabilité.
 
 **Temps :** si un communiqué demande plus d'une heure en moyenne, on passe à 200 entreprises tirées au sort. **[Proposé]**
