@@ -1,31 +1,25 @@
-import os, re, json, difflib
-from collections import Counter
+import os, re, difflib
+from pathlib import Path
 from lecteur import essais, extraction, sec
 from lecteur.consigne import neutraliser
 from lecteur.controle import _normaliser
 from lecteur.lecture import Lecture
-from pathlib import Path
 d=Path("essais/lot-1"); T={}
 for x in essais.lire_tirage(d/"tirage.csv"):
     T[x.communique.cik]=extraction.texte(sec.recuperer(x.communique.url, os.environ["SEC_CONTACT"]))
-serre=lambda s: re.sub(r"[^a-z0-9]+","",s.lower())
-def mots(s): return re.findall(r"[A-Za-z0-9.,%']+", s)
-for m in ("gemma","qwen"):
-    C=Counter(); ex={}
-    for l in open(d/f"lectures-{m}.jsonl"):
-        x=Lecture.depuis_ligne(l); t=_normaliser(neutraliser(T[x.communique.cik])[:x.donnes]); st=serre(t)
-        for n in x.notes:
-            if n.exacte: continue
-            c=_normaliser(n.citation); sc=serre(c)
-            if c=="NON DIT": k="non dit mal note"
-            elif sc in st: k="A meme lettres et chiffres, seule la ponctuation ou la mise en forme differe" if c not in t else "B present tel quel, refuse par une regle (moins de 5 mots, nombre tronque)"
-            else:
-                parts=[p for p in re.split(r"\.\.\.|…|(?<=[.;:!?|]) ",n.citation) if len(serre(p))>8]
-                if len(parts)>1 and all(serre(p) in st for p in parts): k="C passages exacts, mais colles ensemble"
-                else:
-                    b=difflib.SequenceMatcher(None,st,sc,autojunk=False).find_longest_match()
-                    k="D un seul bout modifie (plus de 70 % recopie)" if b.size>.7*len(sc) else "E reformule ou recompose"
-            C[k]+=1; ex.setdefault(k,[]).append((x.communique.ticker,n.critere,n.citation[:130].replace("\n"," / ")))
-    print("RES",m,json.dumps(C,ensure_ascii=False))
-    for k,v in ex.items():
-        for e in v[:: max(1,len(v)//5)][:5]: print("EX",m,k[:1],e)
+vus=set()
+for l in open(d/"lectures-gemma.jsonl"):
+    x=Lecture.depuis_ligne(l); t=_normaliser(neutraliser(T[x.communique.cik])[:x.donnes])
+    pos=[i for i,c in enumerate(t) if c.isalnum()]; st="".join(t[i] for i in pos).lower()
+    for n in x.notes:
+        if n.exacte: continue
+        c=_normaliser(n.citation); sc="".join(k for k in c if k.isalnum()).lower()
+        if (x.communique.ticker,sc) in vus: continue
+        vus.add((x.communique.ticker,sc)); i=st.find(sc)
+        if i>=0:
+            s=t[pos[i]:pos[i+len(sc)-1]+3]; k="A"
+        else:
+            b=difflib.SequenceMatcher(None,st,sc,autojunk=False).find_longest_match(); k="D"
+            a=max(0,b.a-b.b); s=t[pos[a]:pos[min(len(pos)-1,a+len(sc)-1)]+1]
+        for tag,i1,i2,j1,j2 in difflib.SequenceMatcher(None,s,c,autojunk=False).get_opcodes():
+            if tag!="equal" and i2-i1<60 and j2-j1<60: print("EX",k,x.communique.ticker,n.critere[:6],"source",repr(s[max(0,i1-25):i2+15]),"| cité",repr(c[max(0,j1-25):j2+15])); break
