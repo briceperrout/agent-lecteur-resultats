@@ -1,7 +1,7 @@
 import pytest
 
 from lecteur import RACINE, Alerte
-from lecteur.extraction import couper, empreinte, texte
+from lecteur.extraction import couper, empreinte, resultats_trimestriels, texte
 
 EXEMPLE = (RACINE / "tests/exemples/communique.html").read_text(encoding="utf-8").replace("FILLER", "word " * 150)
 
@@ -114,3 +114,16 @@ def test_un_exposant_qui_a_du_sens_reste():
 
 def test_puce_de_liste_retiree():
     assert texte(f"<p>• Orders grew</p><p>{'mot ' * 200}</p>".encode()).startswith("Orders grew")
+
+
+@pytest.mark.parametrize("phrase, oui", [
+    ("Net income for the three months ended September 30, 2026", True),
+    ("Net earnings | Thirteen Weeks Ended | October 31, 2026", True),
+    ("Quarter Ended September 30, 2026 | Net loss", True),
+    ("Diluted EPS for the third quarter was $2.10", True),
+    ("Q4 2026 Earnings Per Share $2.70 - $3.00 vs. PY", False),
+    ("Monthly sales for the four weeks ended November 1 rose 3%", False),
+    ("Management will speak in the third quarter", False),
+])
+def test_resultats_trimestriels(phrase, oui):
+    assert resultats_trimestriels(phrase) is oui

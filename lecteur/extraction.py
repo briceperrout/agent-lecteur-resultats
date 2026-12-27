@@ -17,6 +17,10 @@ CACHE = re.compile(r"display\s*:\s*none|visibility\s*:\s*hidden", re.I)
 _APPEL = r"[(\[]?(?:\d\d?|[A-Za-z]|[*†‡§]+)[)\]]?"
 APPEL_DE_NOTE = re.compile(rf"\s*{_APPEL}(?:(?:\s*,\s*|(?<=[)\]])\s*){_APPEL})*\s*")  # 1, (b), (1),(2) ou *, mais pas « rd »
 PUCES = "•●▪■◦‣·"
+TRIMESTRE = re.compile(
+    r"\b(three|twelve|thirteen|fourteen|sixteen|seventeen|3|12|13|14|16|17)[- ](months?|weeks?)([- ]period)?[- ]end(ed|ing)\b"
+    r"|\bquarter(s|ly period)?[- ]end(ed|ing)\b|\b(first|second|third|fourth)([- ]fiscal)?[- ]quarter\b", re.I)
+RESULTAT = re.compile(r"\bnet (income|earnings|loss|\(loss\))|\bearnings per\b|\bEPS\b", re.I)
 SAUT, CELLULE = "\x00", "\x01"
 
 
@@ -86,6 +90,11 @@ def texte(contenu: bytes) -> str:
     if sum(len(ligne.split()) for ligne in lignes) < MOTS_MINIMUM:
         raise Alerte("texte trop court : communiqué vide, en images ou mal formé")
     return "\n".join(lignes)
+
+
+def resultats_trimestriels(texte: str) -> bool:
+    """Un vrai communiqué de résultats parle d'un trimestre et d'un bénéfice. Une présentation ou des ventes du mois, non."""
+    return bool(TRIMESTRE.search(texte) and RESULTAT.search(texte))
 
 
 def empreinte(texte: str) -> str:

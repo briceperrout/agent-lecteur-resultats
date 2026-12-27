@@ -62,8 +62,12 @@ def test_aucune_piece_lisible(pieces):
         sec.piece_jointe(entete("20261105161502", *pieces))
 
 
-def faux_reseau(depots):
-    """depots : numéro -> (date de dépôt, heure d'acceptation, pièces)."""
+RESULTATS = "<p>Net income for the three months ended September 30, 2026 was $5 million.</p><p>" + "mot " * 200 + "</p>"
+PRESENTATION = "<p>Q4 2026 Earnings Per Share $2.70 - $3.00 vs. PY. Long-term growth model.</p><p>" + "mot " * 200 + "</p>"
+
+
+def faux_reseau(depots, pages=None):
+    """depots : numéro -> (date de dépôt, heure d'acceptation, pièces). pages : contenu des pièces, par nom de fichier."""
     lignes = [(n, "8-K", "2.02", d[0]) for n, d in depots.items()]
 
     def lire(url, contact):
@@ -74,13 +78,13 @@ def faux_reseau(depots):
         for n, (_, heure, pieces) in depots.items():
             if url == f"https://www.sec.gov/Archives/edgar/data/320193/{n.replace('-', '')}/{n}-index-headers.html":
                 return entete(heure, *pieces).encode()
-        raise AssertionError(url)
+        return (pages or {}).get(url.rsplit("/", 1)[1], RESULTATS).encode()
 
     return lire
 
 
-def dernier(depots):
-    return sec.dernier_communique(320193, "AAPL", date(2026, 8, 30), date(2026, 11, 29), CONTACT, lire=faux_reseau(depots))
+def dernier(depots, pages=None):
+    return sec.dernier_communique(320193, "AAPL", date(2026, 8, 30), date(2026, 11, 29), CONTACT, lire=faux_reseau(depots, pages))
 
 
 def test_le_dernier_depot_de_la_periode_est_pris():
@@ -176,3 +180,25 @@ def test_page_absente_ou_refus_passager(reseau):
     reseau[1].extend([Reponse(403)])
     with pytest.raises(Panne):
         sec.recuperer("https://www.sec.gov/x", CONTACT)
+
+
+def test_une_presentation_deposee_apres_les_resultats_est_ignoree():
+    """Cas réel d'Expeditors : une présentation aux investisseurs, déposée plus tard sous la même rubrique 2.02."""
+    depots = {
+        "0-26-1": ("2026-11-03", "20261103083000", [("EX-99.1", "resultats.htm")]),
+        "0-26-2": ("2026-11-18", "20261118083000", [("EX-99.1", "presentation.htm")]),
+    }
+    assert dernier(depots, {"presentation.htm": PRESENTATION}).accession == "0-26-1"
+    assert dernier(depots, {"presentation.htm": "<img>"}).accession == "0-26-1"
+
+
+def test_un_dernier_depot_sans_piece_lisible_laisse_la_place_au_precedent():
+    assert dernier({
+        "0-26-1": ("2026-11-03", "20261103083000", [("EX-99.1", "resultats.htm")]),
+        "0-26-2": ("2026-11-18", "20261118083000", [("EX-99.1", "x.pdf")]),
+    }).accession == "0-26-1"
+
+
+def test_aucun_resultat_trimestriel():
+    with pytest.raises(Alerte, match="AAPL : pas de résultats trimestriels dans 0-26-1"):
+        dernier({"0-26-1": ("2026-11-05", "20261105161502", [("EX-99.1", "p.htm")])}, {"p.htm": PRESENTATION})

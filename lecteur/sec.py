@@ -14,6 +14,7 @@ from zoneinfo import ZoneInfo
 import requests
 
 from lecteur import Alerte, Panne
+from lecteur.extraction import resultats_trimestriels, texte
 
 NEW_YORK = ZoneInfo("America/New_York")
 PAUSE = 0.2  # seconde entre deux requêtes, soit cinq par seconde au plus
@@ -108,7 +109,7 @@ def piece_jointe(entete: str) -> tuple[str, datetime]:
 def dernier_communique(
     cik: int, ticker: str, debut_exclu: date, fin_incluse: date, contact: str, lire: Callable[[str, str], bytes] = recuperer
 ) -> Communique:
-    """Dernier communiqué déposé après `debut_exclu` et au plus tard le `fin_incluse`, dates de New York."""
+    """Dernier dépôt de la période qui contient des résultats trimestriels. Bornes en dates de New York."""
     try:
         numeros = depots_resultats(json.loads(lire(f"https://data.sec.gov/submissions/CIK{cik:010d}.json", contact)), debut_exclu, fin_incluse)
     except (ValueError, KeyError):
@@ -125,9 +126,16 @@ def dernier_communique(
             trouves.append((heure, numero, dossier, entete))
     if not trouves:
         raise Alerte(f"{ticker} : aucun communiqué de résultats du {debut_exclu} exclu au {fin_incluse}")
-    heure, numero, dossier, entete = max(trouves)
-    try:
-        fichier, _ = piece_jointe(entete)
-    except Alerte as e:
-        raise Alerte(f"{ticker} : {e} dans {numero}") from None
-    return Communique(cik, ticker, numero, heure, f"{dossier}/{fichier}")
+    motif = ""
+    for heure, numero, dossier, entete in sorted(trouves, reverse=True):
+        try:
+            url = f"{dossier}/{piece_jointe(entete)[0]}"
+            if resultats_trimestriels(texte(lire(url, contact))):
+                return Communique(cik, ticker, numero, heure, url)
+            erreur = "pas de résultats trimestriels"
+        except Panne:
+            raise
+        except Alerte as e:
+            erreur = str(e)
+        motif = motif or f"{erreur} dans {numero}"  # celui du dernier dépôt, le plus attendu
+    raise Alerte(f"{ticker} : {motif}")
