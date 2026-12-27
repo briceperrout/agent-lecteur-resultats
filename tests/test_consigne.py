@@ -107,3 +107,8 @@ def test_une_baisse_de_previsions_ne_compte_pas_dans_la_demande():
 def test_la_consigne_demande_un_seul_passage_continu():
     c = consigne("x", CRITERES)
     assert "one continuous passage" in c and "Never join two passages" in c and "5 to 40 words" in c
+
+
+def test_precisions_de_notation():
+    c = consigne("x", CRITERES)
+    assert "gives no size, use the milder grade" in c and "whole company, not for one segment" in c

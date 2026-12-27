@@ -18,6 +18,8 @@ Grade the release on the five criteria below, in this order. For each criterion 
 Company releases are written to sound positive. Judge facts and figures, not tone.
 Do not reward past sales growth: it is not one of the criteria.
 Count each fact under one criterion only.
+If the release says that something was raised or cut, or went up or down, but gives no size, use the milder grade: 4 or 2, not 5 or 1.
+Use figures for the whole company, not for one segment, when both are given.
 
 {criteres}
 

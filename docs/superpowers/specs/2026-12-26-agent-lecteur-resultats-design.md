@@ -115,6 +115,7 @@ Les communiqués d'essai viennent de la saison de novembre 2026. Ils servent à 
 - **Format :** la limite de 400 caractères par citation forçait le modèle à finir par un mot au hasard. Après une première mise au point (82 % de citations exactes, surtout des fautes de copie), le format n'autorise plus que des passages qui existent mot à mot dans le texte. Le modèle choisit un passage, il ne peut plus le déformer.
 - **Conséquence :** une citation est maintenant exacte par construction. L'essai « citations exactes » ne mesure donc plus grand-chose, même si le contrôle reste en place. **Il est remplacé par un essai de pertinence :** sur les 10 communiqués notés par le correcteur, au moins 90 % des citations doivent justifier la note donnée. Le correcteur les juge après avoir enregistré ses propres notes.
 - **Texte :** les symboles « $ », « ) » et « % » rejoignent leur nombre, les puces et les appels de note disparaissent.
+- **Deux précisions dans la consigne**, après la deuxième mise au point. Une hausse ou une baisse annoncée sans chiffre vaut +1 ou -1, pas +2 ou -2 : la même annonce recevait 0, +1 ou +2 selon l'entreprise. Les chiffres de toute l'entreprise passent avant ceux d'une branche.
 - **Modèle :** Gemma seul. Qwen était trop loin du seuil des citations.
 - La consigne est mise au point sur les 20 communiqués du lot 1, déjà vus. Ils ne comptent plus comme essai.
 
