@@ -102,7 +102,7 @@ def test_rejouer_sans_le_modele(monkeypatch):
     r = Lecture.depuis_ligne(lire(C, TEXTE, s, "qwen").en_ligne())
     assert rejouer(r, TEXTE) is None
     assert rejouer(r, TEXTE + "x") == "le texte extrait a changé"
-    monkeypatch.setattr("lecteur.lecture.grammaire", lambda o: "autre")
+    monkeypatch.setattr("lecteur.lecture.grammaire", lambda o, t: "autre")
     assert rejouer(r, TEXTE) == "la question posée au modèle a changé"
     monkeypatch.undo()
     monkeypatch.setattr("lecteur.lecture.controler", lambda *a: [])

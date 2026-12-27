@@ -51,7 +51,7 @@ def lire(communique: Communique, texte: str, serveur, modele: str, ordre: int = 
     """Une seule lecture. Une citation fausse est signalée dans les notes, pas corrigée."""
     donne, coupe = couper(neutraliser(texte), serveur.reglages["limite_texte"], serveur.compter)
     criteres = ORDRES[ordre]
-    question, format_impose = consigne(donne, criteres), grammaire(criteres)
+    question, format_impose = consigne(donne, criteres), grammaire(criteres, donne)
     r = serveur.demander(question, format_impose)
     if len(r.probabilites) != len(criteres):
         raise Alerte("réponse incomplète : une note manque")
@@ -69,7 +69,7 @@ def rejouer(lecture: Lecture, texte: str) -> str | None:
     if len(donne) != lecture.donnes or coupe != lecture.coupe:
         return "la coupe du texte a changé"
     criteres = ORDRES[lecture.ordre]
-    if empreinte(consigne(donne, criteres) + grammaire(criteres)) != lecture.question:
+    if empreinte(consigne(donne, criteres) + grammaire(criteres, donne)) != lecture.question:
         return "la question posée au modèle a changé"
     notes = controler(lecture.reponse, dict(zip(criteres, lecture.probabilites, strict=True)), donne, criteres)
     if notes != lecture.notes:

@@ -104,17 +104,6 @@ def test_probabilites_absentes(p):
         controler(reponse(), {c: p for c in CRITERES}, TEXTE, CRITERES)
 
 
-def test_citation_arretee_au_milieu_d_un_mot_par_la_limite_du_format():
-    """Le format coupe à 1 000 caractères : le passage reste exact. Plus court, un mot tronqué est une erreur."""
-    from lecteur.consigne import CITATION_MAX
-    long = "alpha beta gamma delta epsilon " * 40
-    limite = long[:CITATION_MAX]
-    assert limite[-1].isalpha() and long[CITATION_MAX].isalpha()
-    n = controler(reponse(previsions=(limite, 4)), probas(previsions={4: 1.0}), long, CRITERES)[0]
-    assert n.exacte
-    assert not controler(reponse(previsions=(limite[:-1], 4)), probas(previsions={4: 1.0}), long, CRITERES)[0].exacte
-
-
 @pytest.mark.parametrize("texte, citation", [
     ("Revenue was $1,234 million in the third quarter", "234 million in the third quarter"),
     ("the margin for the quarter was 18.5% again", "the margin for the quarter was 18"),

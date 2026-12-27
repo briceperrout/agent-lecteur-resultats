@@ -112,7 +112,8 @@ Les communiqués d'essai viennent de la saison de novembre 2026. Ils servent à 
 
 - **Accord :** « même sens au moins 8 fois sur 10 » est remplacé par une corrélation de rang d'au moins 0,8 avec les 10 totaux du correcteur. L'ancienne règle séparait -1,00 (neutre) de -1,03 (négatif), alors que l'agent ne se sert que du classement. **Ce changement a été décidé après avoir vu les résultats, et les deux modèles auraient atteint ce seuil au lot 1** (0,87 et 0,90). Seul le lot 2, sur d'autres entreprises, compte. L'ancien compte reste affiché.
 - **Consigne :** un seul passage continu, de 5 à 40 mots. La grille ne change pas.
-- **Format :** la limite de 400 caractères par citation forçait le modèle à finir par un mot au hasard. Elle passe à 1 000.
+- **Format :** la limite de 400 caractères par citation forçait le modèle à finir par un mot au hasard. Après une première mise au point (82 % de citations exactes, surtout des fautes de copie), le format n'autorise plus que des passages qui existent mot à mot dans le texte. Le modèle choisit un passage, il ne peut plus le déformer.
+- **Conséquence :** une citation est maintenant exacte par construction. L'essai « citations exactes » ne mesure donc plus grand-chose, même si le contrôle reste en place. **Il est remplacé par un essai de pertinence :** sur les 10 communiqués notés par le correcteur, au moins 90 % des citations doivent justifier la note donnée. Le correcteur les juge après avoir enregistré ses propres notes.
 - **Texte :** les symboles « $ », « ) » et « % » rejoignent leur nombre, les puces et les appels de note disparaissent.
 - **Modèle :** Gemma seul. Qwen était trop loin du seuil des citations.
 - La consigne est mise au point sur les 20 communiqués du lot 1, déjà vus. Ils ne comptent plus comme essai.

@@ -1,3 +1,4 @@
+import json
 import re
 
 import pytest
@@ -46,12 +47,50 @@ def test_les_comparaisons_restent_lisibles():
     assert neutraliser("margin < 5% and > 3%") == "margin < 5% and > 3%"
 
 
+TEXTE = 'Sales rose 5% to "$10" million.\nOrders | $20 | 12%\nWe expect more growth in 2027.'
+
+
+def passages(texte):
+    """Tous les passages que la grammaire autorise, relus depuis ses règles."""
+    regles = dict(x.split(" ::= ", 1) for x in grammaire(CRITERES, texte).splitlines())
+
+    def lit(s):
+        return json.loads(s)
+
+    def suites(nom):
+        yield ""
+        if (r := regles[nom]) != '""':
+            m = re.fullmatch(r'\((".*") (s\d+)\)\?', r)
+            for x in suites(m[2]):
+                yield lit(m[1]) + x
+    trouves = set()
+    for debut, suite in re.findall(r'("(?:[^"\\]|\\.)*") (s\d+)', regles["passage"]):
+        trouves |= {json.loads(f'"{lit(debut)}{x}"') for x in suites(suite)}
+    return trouves
+
+
 def test_grammaire():
-    g = grammaire(ORDRES[1])
+    g = grammaire(ORDRES[1], TEXTE)
     racine = next(x for x in g.splitlines() if x.startswith("root"))
     assert re.findall(r'critere\\":\\"(\w+)', racine) == list(ORDRES[1])
-    assert "[1-5]" in g and "{0,1000}" in g and "{0,300}" in g
-    assert r'\"note\":" [1-5]' in g or r'\"note\":" note' in g
+    assert "[1-5]" in racine and '"NON DIT"' in g and "{0,300}" in g
+
+
+def test_seuls_les_passages_du_texte_sont_possibles():
+    p = passages(TEXTE)
+    plat = TEXTE.replace("\n", " ")
+    assert all(x in plat and len(re.findall(r"\S*\w\S*", x)) >= 5 for x in p)
+    assert {'Sales rose 5% to "$10"', 'Sales rose 5% to "$10" million.', "We expect more growth in", "We expect more growth in 2027."} <= p
+    assert "Orders | $20 | 12% We expect" in p  # une rangée trop courte se complète avec la suite
+    assert "Sales rose 5% to" not in p
+
+
+def test_un_passage_s_arrete_en_fin_de_ligne():
+    assert not any("million. Orders" in x and x.startswith("Sales") for x in passages(TEXTE))
+
+
+def test_texte_trop_court_pour_un_passage():
+    assert "passage" not in grammaire(CRITERES, "a b c")
 
 
 @pytest.mark.parametrize("piege", ["< /release>", "</release\n>", "</ RELEASE foo=1", "<release " + "x" * 200 + ">"])

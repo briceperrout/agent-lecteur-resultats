@@ -5,9 +5,8 @@ import re
 from dataclasses import dataclass
 
 from lecteur import Alerte
-from lecteur.consigne import CITATION_MAX, CRITERES, NON_DIT
+from lecteur.consigne import CRITERES, MOTS_MINIMUM, NON_DIT
 
-MOTS_MINIMUM = 5
 NEUTRE = 3  # note interne de 1 à 5 qui vaut 0 dans la grille
 EQUIVALENTS = str.maketrans(
     dict.fromkeys("“”„‟«»‘’‚‛`´′″\"'", '"') | dict.fromkeys("‐‑‒–—―−", "-") | {"\u200b": "", "\ufeff": "", "\u00ad": ""}
@@ -36,9 +35,8 @@ def _presente(citation: str, texte_normalise: str) -> bool:
     debut = r"(?<!\w)" if re.match(r"\w", c) else ""
     if re.match(r"\d", c):
         debut += r"(?<!\d[.,])(?<![$€£(-])"  # ni « 234 » dans « 1,234 », ni « 5 % » dans « -5 % »
-    arretee = len(citation) >= CITATION_MAX  # le format a coupé la citation : son dernier mot peut être incomplet
-    fin = r"(?!\w)" if re.search(r"\w$", c) and not arretee else ""
-    if re.search(r"\d$", c) and not arretee:
+    fin = r"(?!\w)" if re.search(r"\w$", c) else ""
+    if re.search(r"\d$", c):
         fin += r"(?![.,]\d|\s?%)"
     return re.search(debut + re.escape(c) + fin, texte_normalise) is not None
 
