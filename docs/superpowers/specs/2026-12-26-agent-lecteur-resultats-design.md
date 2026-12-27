@@ -106,6 +106,17 @@ Les communiqués d'essai viennent de la saison de novembre 2026. Ils servent à 
 - Les 20 rapports sont tirés au sort avec une graine fixe. Les 10 premiers sont ceux de Brice. **[Proposé]**
 - Si la consigne est corrigée après un échec, l'essai suivant utilise **20 nouveaux rapports**. Sinon, on réglerait la grille sur les réponses déjà vues. Pour l'accord avec Brice, cela lui demande de noter 10 nouveaux rapports. **[Proposé]**
 
+**Résultat du lot 1 (26 décembre 2026) : aucun modèle retenu.** Citations exactes 79 % (Gemma) et 47 % (Qwen), stabilité 0,90 et 0,83, accord 5 et 6 sur 10.
+
+**Changements faits après le lot 1 et avant le lot 2, Brice ayant laissé Claude décider :**
+
+- **Accord :** « même sens au moins 8 fois sur 10 » est remplacé par une corrélation de rang d'au moins 0,8 avec les 10 totaux du correcteur. L'ancienne règle séparait -1,00 (neutre) de -1,03 (négatif), alors que l'agent ne se sert que du classement. **Ce changement a été décidé après avoir vu les résultats, et les deux modèles auraient atteint ce seuil au lot 1** (0,87 et 0,90). Seul le lot 2, sur d'autres entreprises, compte. L'ancien compte reste affiché.
+- **Consigne :** un seul passage continu, de 5 à 40 mots. La grille ne change pas.
+- **Format :** la limite de 400 caractères par citation forçait le modèle à finir par un mot au hasard. Elle passe à 1 000.
+- **Texte :** les symboles « $ », « ) » et « % » rejoignent leur nombre, les puces et les appels de note disparaissent.
+- **Modèle :** Gemma seul. Qwen était trop loin du seuil des citations.
+- La consigne est mise au point sur les 20 communiqués du lot 1, déjà vus. Ils ne comptent plus comme essai.
+
 **Deux modèles essayés :** Qwen3.5-9B et Gemma 4 12B, tous deux sous licence Apache 2.0. On garde celui qui passe les trois essais avec la meilleure stabilité.
 
 **Temps :** si un communiqué demande plus d'une heure en moyenne, on passe à 200 entreprises tirées au sort. **[Proposé]**

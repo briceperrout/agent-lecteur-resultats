@@ -94,7 +94,7 @@ def test_mesurer(projet, capsys):
     m = json.loads((d / "mesures.json").read_text())
     assert m["choix"] == "gemma" and m["modeles"]["qwen"]["reussi"] and m["modeles"]["qwen"]["coupes"] == 20
     ecrit = (d / "mesures.md").read_text()
-    assert "| gemma |" in ecrit and "Textes coupés" in ecrit and "gemma" in capsys.readouterr().out
+    assert "| gemma |" in ecrit and "Textes coupés" in ecrit and "Même classement" in ecrit and "gemma" in capsys.readouterr().out
 
 
 @pytest.mark.parametrize("defaut, motif", [
@@ -122,7 +122,7 @@ def test_le_correcteur_est_nomme_dans_les_mesures(projet):
     mesurer()
     assert json.loads((d / "mesures.json").read_text())["correcteur"] == "claude"
     ecrit = (d / "mesures.md").read_text()
-    assert "Accord avec Claude" in ecrit and "Brice" not in ecrit
+    assert "Même classement que Claude" in ecrit and "Brice" not in ecrit
 
 
 def test_un_seul_correcteur_par_lot(projet):

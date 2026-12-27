@@ -71,14 +71,23 @@ def test_accord_exige_les_memes_entreprises():
 def test_mesurer():
     brice = {c: c for c in range(1, 11)}
     m = essais.mesurer(lot(secondes=360.0), brice)
-    assert m == {"citations": 1.0, "stabilite": 1.0, "accord": 10, "secondes": 360.0, "coupes": 0, "non_dit": 0.8, "reussi": True}
+    assert m == {"citations": 1.0, "stabilite": 1.0, "classement": 1.0, "accord": 10, "secondes": 360.0, "coupes": 0, "non_dit": 0.8, "reussi": True}
     assert not essais.mesurer(lot(fausse=True), brice)["reussi"]
 
 
-@pytest.mark.parametrize("citations, stabilite, accord, reussi", [
-    (0.95, 0.8, 8, True), (0.9499, 0.9, 10, False), (1.0, 0.7999, 10, False), (1.0, 1.0, 7, False)])
-def test_seuils(citations, stabilite, accord, reussi):
-    assert essais.reussi({"citations": citations, "stabilite": stabilite, "accord": accord}) is reussi
+@pytest.mark.parametrize("citations, stabilite, classement, reussi", [
+    (0.95, 0.8, 0.8, True), (0.9499, 0.9, 1.0, False), (1.0, 0.7999, 1.0, False), (1.0, 1.0, 0.7999, False)])
+def test_seuils(citations, stabilite, classement, reussi):
+    assert essais.reussi({"citations": citations, "stabilite": stabilite, "classement": classement, "accord": 0}) is reussi
+
+
+def test_classement():
+    ref = {1: -3, 2: 0, 3: 0, 4: 5}
+    assert essais.classement({1: -1.0, 2: 0.2, 3: 0.2, 4: 9.0}, ref) == pytest.approx(1.0)
+    assert essais.classement({1: 9.0, 2: 0.2, 3: 0.2, 4: -1.0}, ref) == pytest.approx(-1.0)
+    assert essais.classement({1: 1.0, 2: 1.0, 3: 1.0, 4: 1.0}, ref) == 0.0
+    with pytest.raises(Alerte):
+        essais.classement({1: 1.0}, ref)
 
 
 def mesure(stabilite, secondes, reussi=True):

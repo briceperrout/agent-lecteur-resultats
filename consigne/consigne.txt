@@ -7,7 +7,10 @@ Do not use anything you know about this company, its share price or later events
 </release>
 
 Grade the release on the five criteria below, in this order. For each criterion write:
-1. "citation": one passage copied exactly from the release, 5 to 60 words, that best supports the grade.
+1. "citation": one continuous passage of the release, 5 to 40 words, that best supports the grade.
+   Copy it character by character, with the same capitals, figures and punctuation.
+   Never join two passages, never write "...", and never shorten, complete, reword or correct the text.
+   If one passage is not enough, keep only the most important one. Prefer a sentence to a table row.
    If the release says nothing about the criterion, write exactly NON DIT.
 2. "raison": one short sentence explaining the grade.
 3. "note": a whole number from 1 to 5. If the citation is NON DIT, the note must be 3.

@@ -1,6 +1,7 @@
 """Essais avant le gel : tirage des communiqués, mesures de fiabilité, choix du modèle.
 
-Les seuils ont été fixés le 26 décembre 2026, avant tout essai (partie 8 de la spec).
+Les seuils ont été fixés le 26 décembre 2026, avant tout essai (partie 8 de la spec). Le soir même, après l'échec du lot 1 et
+avant le lot 2, « même sens au moins 8 fois sur 10 » a été remplacé par une corrélation de classement. L'ancien compte reste affiché.
 """
 
 import csv
@@ -24,7 +25,7 @@ from lecteur.sec import NEW_YORK, Communique, Entreprise, dernier_communique, re
 
 COMMUNIQUES = 20
 NOTES_DE_BRICE = 10
-SEUILS = {"citations": 0.95, "stabilite": 0.8, "accord": 8}
+SEUILS = {"citations": 0.95, "stabilite": 0.8, "classement": 0.8}
 GRAINE = 20261226
 RESERVE = 20  # remplaçantes possibles dans un lot
 VUS_AVANT = {320193, 18230}  # Apple et Caterpillar, lues pendant la mise au point
@@ -76,6 +77,14 @@ def accord(modele: dict[int, float], brice: dict[int, int]) -> int:
     return sum(_sens(modele[c]) == _sens(brice[c]) for c in brice)
 
 
+def classement(modele: dict[int, float], reference: dict[int, int]) -> float:
+    """Corrélation de rang entre les totaux du modèle et ceux du correcteur."""
+    if modele.keys() != reference.keys():
+        raise Alerte("les notes du correcteur et celles du modèle ne portent pas sur les mêmes entreprises")
+    a, b = pd.Series(modele).rank(), pd.Series(reference).rank()
+    return float(a.corr(b)) if a.nunique() > 1 and b.nunique() > 1 else 0.0
+
+
 def reussi(mesures: dict) -> bool:
     return all(mesures[m] >= seuil for m, seuil in SEUILS.items())
 
@@ -85,12 +94,13 @@ def mesurer(lectures: list[Lecture], brice: dict[int, int]) -> dict:
     m = {
         "citations": round(taux_citations(lectures), 4),
         "stabilite": round(stabilite(lectures), 4),
+        "classement": round(classement(officielles, brice), 4),
         "accord": accord(officielles, brice),
         "secondes": round(mean(x.secondes for x in lectures), 1),
         "coupes": len({x.communique.cik for x in lectures if x.coupe}),
         "non_dit": round(mean(n.citation.strip() == NON_DIT for x in lectures for n in x.notes), 3),
     }
-    exactes = {"citations": taux_citations(lectures), "stabilite": stabilite(lectures), "accord": m["accord"]}
+    exactes = {"citations": taux_citations(lectures), "stabilite": stabilite(lectures), "classement": classement(officielles, brice)}
     return m | {"reussi": reussi(exactes)}
 
 
@@ -218,14 +228,14 @@ def mesurer_lot(dossier: Path) -> dict:
 
 
 def tableau(resultat: dict) -> str:
-    lignes = [f"| Modèle | Citations exactes | Stabilité | Accord avec {resultat['correcteur'].capitalize()} | Textes coupés | Non dit | Temps moyen | Réussi |", "|---" * 8 + "|"]
+    lignes = [f"| Modèle | Citations exactes | Stabilité | Même classement que {resultat['correcteur'].capitalize()} | Même sens, pour information | Textes coupés | Non dit | Temps moyen | Réussi |", "|---" * 9 + "|"]
     motifs = []
     for n, m in resultat["modeles"].items():
         if "motif" in m:
-            lignes.append(f"| {n} |" + " – |" * 6 + " non |")
+            lignes.append(f"| {n} |" + " – |" * 7 + " non |")
             motifs.append(f"{n}, essai non valable : {m['motif']}")
             continue
         lignes.append(
-            f"| {n} | {m['citations']:.1%} | {m['stabilite']:.2f} | {m['accord']} sur {NOTES_DE_BRICE} | {m['coupes']} sur {COMMUNIQUES} "
+            f"| {n} | {m['citations']:.1%} | {m['stabilite']:.2f} | {m['classement']:.2f} | {m['accord']} sur {NOTES_DE_BRICE} | {m['coupes']} sur {COMMUNIQUES} "
             f"| {m['non_dit']:.0%} | {m['secondes'] / 60:.0f} min | {'oui' if m['reussi'] else 'non'} |")
     return "\n".join([*lignes, "", *motifs, f"Modèle retenu : {resultat['choix'] or 'aucun'}", ""])

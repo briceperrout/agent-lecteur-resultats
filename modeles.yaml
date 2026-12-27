@@ -9,4 +9,4 @@ gemma:
   revision: 29d097773436b69ff9feafd636ab4cf873786537
   fichier: gemma-4-12b-it-qat-q4_0.gguf
   sha256: 93567e57a8fe10b23569b9d9ec38cd005deedf71e29477c421a4b83f418a538b
-reglages: {temperature: 0, seed: 20270112, contexte: 16384, fils: 4, reflexion: false, cache: false, limite_texte: 8000, limite_reponse: 2000}
+reglages: {temperature: 0, seed: 20270112, contexte: 16384, fils: 4, reflexion: false, cache: false, limite_texte: 8000, limite_reponse: 2500}

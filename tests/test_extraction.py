@@ -18,7 +18,7 @@ def test_un_paragraphe_par_ligne_et_mots_recolles(lignes):
 
 
 def test_une_ligne_de_tableau_par_ligne(lignes):
-    assert "Revenue | $ | 1,234 | 1,100" in lignes
+    assert "Revenue | $1,234 | 1,100" in lignes
     assert "Operating margin | 18.0% | 17.2%" in lignes
 
 
@@ -88,3 +88,29 @@ def test_elements_caches_imbriques():
 def test_page_trop_imbriquee():
     with pytest.raises(Alerte, match="mal formé"):
         texte(("<div>" * 5000 + "mot " * 200 + "</div>" * 5000).encode())
+
+
+@pytest.mark.parametrize("cellules, ligne", [
+    (["Operating income (loss)", "$", "128", "7.2", "%"], "Operating income (loss) | $128 | 7.2%"),
+    (["Net loss", "$", "(33", ")", "(5.1", ")%"], "Net loss | $(33) | (5.1)%"),
+    (["Costs", "$", "$", "(", "4", ")"], "Costs | $$(4)"),
+    (["•", "Cash from operations of $5 million"], "Cash from operations of $5 million"),
+    (["Merger costs", "—", "184"], "Merger costs | — | 184"),
+])
+def test_rangee_de_tableau_lisible(cellules, ligne):
+    """La SEC met souvent « $ », « ) » et « % » dans leur propre case : le modèle les recopie mal."""
+    rangee = "".join(f"<td>{c}</td>" for c in cellules)
+    assert texte(f"<table><tr>{rangee}</tr></table><p>{'mot ' * 200}</p>".encode()).split("\n")[0] == ligne
+
+
+@pytest.mark.parametrize("appel", ["<sup>1</sup>", "<sup>(b)</sup>", "<sup>(1),(2)</sup>", "<sup>*</sup>"])
+def test_appels_de_note_retires(appel):
+    assert "margin grew" in texte(f"<p>margin{appel} grew</p><p>{'mot ' * 200}</p>".encode())
+
+
+def test_un_exposant_qui_a_du_sens_reste():
+    assert "the 3rd quarter" in texte(f"<p>the 3<sup>rd</sup> quarter</p><p>{'mot ' * 200}</p>".encode())
+
+
+def test_puce_de_liste_retiree():
+    assert texte(f"<p>• Orders grew</p><p>{'mot ' * 200}</p>".encode()).startswith("Orders grew")

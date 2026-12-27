@@ -50,7 +50,7 @@ def test_grammaire():
     g = grammaire(ORDRES[1])
     racine = next(x for x in g.splitlines() if x.startswith("root"))
     assert re.findall(r'critere\\":\\"(\w+)', racine) == list(ORDRES[1])
-    assert "[1-5]" in g and "{0,400}" in g and "{0,300}" in g
+    assert "[1-5]" in g and "{0,1000}" in g and "{0,300}" in g
     assert r'\"note\":" [1-5]' in g or r'\"note\":" note' in g
 
 
@@ -63,3 +63,8 @@ def test_une_baisse_de_previsions_ne_compte_pas_dans_la_demande():
     grille = yaml.safe_load((RACINE / "consigne/criteres.yaml").read_text(encoding="utf-8"))
     assert "guidance cut does not count here" in grille["demande"]["regle"]
     assert "guidance" not in grille["mauvaises_nouvelles"]["regle"]
+
+
+def test_la_consigne_demande_un_seul_passage_continu():
+    c = consigne("x", CRITERES)
+    assert "one continuous passage" in c and "Never join two passages" in c and "5 to 40 words" in c

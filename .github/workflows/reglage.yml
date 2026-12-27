@@ -1,0 +1,98 @@
+# Mise au point de la consigne sur les communiqués du lot 1, déjà vus. Ne compte pas comme un essai.
+# Lancement : pousser le code sur la branche lancer/reglage-K, où K est le numéro de la version.
+name: reglage
+on:
+  push:
+    branches: ["lancer/reglage-*"]
+permissions:
+  contents: read
+jobs:
+  tirage:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    outputs:
+      lot: ${{ steps.lot.outputs.lot }}
+      ciks: ${{ steps.lot.outputs.ciks }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install -q -e . -c contraintes.txt
+      - id: lot
+        run: |
+          LOT="${GITHUB_REF_NAME##*-}"
+          CIKS="$(python -m lecteur tirer --lot 1 --debut 2026-08-30 --fin 2026-11-29)"
+          echo "lot=$LOT" >> "$GITHUB_OUTPUT"
+          echo "ciks=$CIKS" >> "$GITHUB_OUTPUT"
+        env:
+          SEC_CONTACT: ${{ secrets.SEC_CONTACT }}
+      - name: remplacements
+        run: cat essais/lot-1/remplacements.txt
+        env:
+          LOT: ${{ steps.lot.outputs.lot }}
+      - uses: actions/upload-artifact@v4
+        with:
+          name: tirage
+          path: essais/lot-1
+          retention-days: 30
+  lire:
+    needs: tirage
+    runs-on: ubuntu-24.04
+    timeout-minutes: 350
+    strategy:
+      fail-fast: false
+      max-parallel: 20
+      matrix:
+        modele: [gemma]
+        cik: ${{ fromJSON(needs.tirage.outputs.ciks) }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install -q -e . -c contraintes.txt
+      - uses: actions/download-artifact@v4
+        with:
+          name: tirage
+          path: tirage
+      - run: python -m lecteur lire --modele "$MODELE" --cik "$CIK" --tirage tirage/tirage.csv --ordres 0 1 --sortie "sortie/$MODELE-$CIK.jsonl"
+        env:
+          MODELE: ${{ matrix.modele }}
+          CIK: ${{ matrix.cik }}
+          SEC_CONTACT: ${{ secrets.SEC_CONTACT }}
+      - uses: actions/upload-artifact@v4
+        with:
+          name: lectures-${{ matrix.modele }}-${{ matrix.cik }}
+          path: sortie
+          retention-days: 30
+  # Seulement quand les 20 machines ont fini. Après une panne : « Re-run failed jobs », et cette étape suit.
+  rassembler:
+    needs: [tirage, lire]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          path: recu
+      - name: enregistrer sur la branche resultats, sans afficher les notes
+        run: |
+          D="essais/reglage-$LOT"
+          mkdir -p "$D"
+          cp recu/tirage/* "$D/"
+          for m in gemma; do
+            cat recu/lectures-$m-*/*.jsonl > "$D/lectures-$m.jsonl"
+            cat recu/lectures-$m-*/*.alertes.txt > "$D/alertes-$m.txt"
+            wc -l "$D/lectures-$m.jsonl" "$D/alertes-$m.txt"
+          done
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git switch -c "resultats/reglage-$LOT"
+          git add "$D"
+          git commit -m "Mise au point $LOT"
+          git push origin "resultats/reglage-$LOT"
+        env:
+          LOT: ${{ needs.tirage.outputs.lot }}

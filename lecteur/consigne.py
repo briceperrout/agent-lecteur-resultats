@@ -9,7 +9,7 @@ from lecteur import RACINE
 CRITERES = ("previsions", "demande", "benefice", "marges", "mauvaises_nouvelles")
 ORDRES = tuple(CRITERES[i:] + CRITERES[:i] for i in range(len(CRITERES)))  # le premier est officiel, le deuxième sert à la relecture
 NON_DIT = "NON DIT"
-CITATION_MAX, RAISON_MAX = 400, 300  # caractères
+CITATION_MAX, RAISON_MAX = 1000, 300  # caractères
 
 DEBUT_DE_BLOC = re.compile(r"<(?=\s*/?\s*release)", re.I)
 BALISE = re.compile(r"<([/|A-Za-z_][^<>\n]{0,80})>")

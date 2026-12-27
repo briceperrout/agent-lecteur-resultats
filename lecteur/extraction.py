@@ -14,6 +14,9 @@ BLOCS = {"address", "article", "blockquote", "body", "center", "dd", "div", "dl"
          "header", "hr", "li", "ol", "p", "pre", "section", "table", "tbody", "tfoot", "thead", "title", "tr", "ul"}
 INVISIBLES = ["script", "style", "head", "noscript", "ix:header"]
 CACHE = re.compile(r"display\s*:\s*none|visibility\s*:\s*hidden", re.I)
+_APPEL = r"[(\[]?(?:\d\d?|[A-Za-z]|[*†‡§]+)[)\]]?"
+APPEL_DE_NOTE = re.compile(rf"\s*{_APPEL}(?:(?:\s*,\s*|(?<=[)\]])\s*){_APPEL})*\s*")  # 1, (b), (1),(2) ou *, mais pas « rd »
+PUCES = "•●▪■◦‣·"
 SAUT, CELLULE = "\x00", "\x01"
 
 
@@ -45,7 +48,8 @@ def _parcourir(noeud: Tag, dans_cellule: bool, morceaux: list[str]) -> None:
 
 def _brut(source: str) -> str:
     page = BeautifulSoup(source, "lxml")
-    for balise in page.find_all(INVISIBLES) + page.find_all(style=CACHE):
+    appels = [s for s in page.find_all("sup") if APPEL_DE_NOTE.fullmatch(s.get_text())]
+    for balise in page.find_all(INVISIBLES) + page.find_all(style=CACHE) + appels:
         balise.decompose()
     morceaux: list[str] = []
     _parcourir(page, False, morceaux)
@@ -53,8 +57,17 @@ def _brut(source: str) -> str:
 
 
 def _ligne(brute: str) -> str:
-    cellules = (re.sub(r"\s+", " ", c).strip() for c in brute.split(CELLULE))
-    return " | ".join(c for c in cellules if c)
+    """Les symboles que la SEC met dans leur propre case rejoignent leur nombre : « $ », « 128 », « 7.2 », « % »."""
+    ligne: list[str] = []
+    for c in (re.sub(r"\s+", " ", x).strip() for x in brute.split(CELLULE)):
+        c = c if ligne else c.lstrip(PUCES + " ")
+        if not c or c in PUCES:
+            continue
+        if ligne and (re.fullmatch(r"[)%]+", c) or re.search(r"(^|[$€£(])[$€£(]$", ligne[-1])):
+            ligne[-1] += c
+        else:
+            ligne.append(c)
+    return " | ".join(ligne)
 
 
 def texte(contenu: bytes) -> str:

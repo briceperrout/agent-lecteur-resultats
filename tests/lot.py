@@ -56,8 +56,14 @@ def creer(racine, lot=1, modeles=("qwen", "gemma")):
                 s.cik, s.ordre = x.communique.cik, o
                 lignes.append(lire(x.communique, texte(page(s.cik)), s, m, o, modele.conditions(m)).en_ligne() + "\n")
         (dossier / f"lectures-{m}.jsonl").write_text("".join(lignes), encoding="utf-8")
-    lignes = essais.feuille(tires).splitlines()  # les dix premiers rangs ont un total nettement négatif, sauf le dernier
-    notes = [x.rstrip(",") + (",-1,-1,-1,-1,-1" if i < 8 else ",0,0,0,0,0") for i, x in enumerate(lignes[1:])]
+    lignes = essais.feuille(tires).splitlines()  # dans les dix premiers rangs, le total du modèle monte de -9 à 0 : le correcteur aussi
+    notes = []
+    for i, x in enumerate(lignes[1:]):
+        reste, cinq = 9 - i, []
+        for _ in range(5):
+            cinq.append(-min(2, reste))
+            reste += cinq[-1]
+        notes.append(x.rstrip(",") + "".join(f",{n}" for n in cinq))
     (dossier / "notes_brice.csv").write_text("\n".join([lignes[0], *notes]) + "\n", encoding="utf-8")
     assert CRITERES
     return dossier, tires
