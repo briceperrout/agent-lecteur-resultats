@@ -1,0 +1,32 @@
+{
+  "lot": 1,
+  "seuils": {
+    "citations": 0.95,
+    "stabilite": 0.8,
+    "accord": 8
+  },
+  "correcteur": "claude",
+  "modeles": {
+    "gemma": {
+      "citations": 0.7935,
+      "stabilite": 0.9042,
+      "accord": 5,
+      "secondes": 1271.2,
+      "coupes": 15,
+      "non_dit": 0.196,
+      "reussi": false,
+      "conditions": "e57a97ab86b19475c9237a4c348555b579ee100a3b0fd3841b74b8c925d5914c"
+    },
+    "qwen": {
+      "citations": 0.4646,
+      "stabilite": 0.8299,
+      "accord": 6,
+      "secondes": 705.0,
+      "coupes": 16,
+      "non_dit": 0.04,
+      "reussi": false,
+      "conditions": "ab5d21522c1f9f6df61caa3ac486ae073ce6b8cc1e5fe8a4cbf9875192aa97b6"
+    }
+  },
+  "choix": null
+}
