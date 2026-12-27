@@ -111,4 +111,4 @@ def test_la_consigne_demande_un_seul_passage_continu():
 
 def test_precisions_de_notation():
     c = consigne("x", CRITERES)
-    assert "gives no size, use the milder grade" in c and "whole company, not for one segment" in c
+    assert "no size is given, use the milder grade" in c and "whole company, not for one segment" in c

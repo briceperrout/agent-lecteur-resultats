@@ -4,6 +4,7 @@ import hashlib
 import json
 import math
 import os
+import re
 import socket
 import subprocess
 import tarfile
@@ -22,6 +23,8 @@ from lecteur import RACINE, Alerte, Panne, modele_config, reglages
 COPIE = "https://github.com/briceperrout/agent-lecteur-resultats/releases/download/gel"
 DEMARRAGE = 600  # secondes laissées au modèle pour se charger
 ATTENTE = 3 * 3600  # secondes au plus pour une réponse
+DATE_DU_JOUR = re.compile(r"(Current date: )\d{4}-\d\d-\d\d")
+DATE_FIGEE = r"\g<1>2027-01-01"  # certains modèles reçoivent la date : figée, la même question donne la même réponse
 NOTES = {str(n): n for n in range(1, 6)}
 
 
@@ -30,6 +33,7 @@ class Reponse:
     texte: str
     probabilites: list[dict[int, float]]  # une par note, dans l'ordre d'apparition
     secondes: float
+    pensee: str = ""  # réflexion écrite avant la réponse, si le modèle en fait une
 
 
 def llama_config() -> dict:
@@ -137,8 +141,8 @@ def probabilites_des_notes(jetons: list[dict]) -> list[dict[int, float]]:
 class Serveur:
     """À utiliser avec `with` : le processus est toujours arrêté à la sortie."""
 
-    def __init__(self, chemin: Path, reglages: dict, executable: Path):
-        self.reglages = reglages
+    def __init__(self, chemin: Path, reglages: dict, executable: Path, reflexion: dict | None = None):
+        self.reglages, self.reflexion = reglages, reflexion
         with socket.socket() as s:
             s.bind(("127.0.0.1", 0))
             port = s.getsockname()[1]
@@ -195,14 +199,19 @@ class Serveur:
 
     def demander(self, consigne: str, grammaire: str) -> Reponse:
         debut, r = time.monotonic(), self.reglages
-        message = {"messages": [{"role": "user", "content": consigne}], "chat_template_kwargs": {"enable_thinking": r["reflexion"]}}
-        rendu = self._poster("/completion", {
-            "prompt": self._poster("/apply-template", message)["prompt"], "grammar": grammaire, "n_probs": 20,
-            "temperature": r["temperature"], "seed": r["seed"], "cache_prompt": r["cache"], "n_predict": r["limite_reponse"],
-        })
+        message = {"messages": [{"role": "user", "content": consigne}], "chat_template_kwargs": self.reflexion["arguments"] if self.reflexion else {"enable_thinking": False}}
+        texte = DATE_DU_JOUR.sub(DATE_FIGEE, self._poster("/apply-template", message)["prompt"])
+        commun, pensee = {"temperature": r["temperature"], "seed": r["seed"]}, ""
+        if x := self.reflexion:
+            # Texte libre, puis fermé d'office. La suite repart du même calcul au lieu de relire tout le communiqué.
+            pensee = self._poster("/completion", commun | {
+                "prompt": texte, "stop": [x["arret"]], "n_predict": x["limite"], "cache_prompt": False})["content"]
+            texte += pensee + x["arret"] + x["suite"]
+        rendu = self._poster("/completion", commun | {
+            "prompt": texte, "grammar": grammaire, "n_probs": 20, "n_predict": r["limite_reponse"], "cache_prompt": self.reflexion is not None})
         if rendu["stop_type"] != "eos" or rendu["truncated"]:
             raise Alerte("réponse coupée avant la fin")
-        return Reponse(rendu["content"], probabilites_des_notes(rendu["completion_probabilities"]), round(time.monotonic() - debut, 1))
+        return Reponse(rendu["content"], probabilites_des_notes(rendu["completion_probabilities"]), round(time.monotonic() - debut, 1), pensee)
 
 
 def _environnement() -> dict[str, str]:

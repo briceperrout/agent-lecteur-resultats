@@ -8,7 +8,7 @@ import sys
 from datetime import date
 from pathlib import Path
 
-from lecteur import RACINE, Alerte, Panne, essais, extraction, gel, lecture, modele, reconnaissance, reglages, sec
+from lecteur import RACINE, Alerte, Panne, essais, extraction, gel, lecture, modele, modele_config, reconnaissance, reglages, sec
 
 CACHE = RACINE / "cache"
 LISTE_ESSAI = RACINE / "donnees/entreprises_essai.csv"
@@ -96,7 +96,8 @@ def _lire(a: argparse.Namespace) -> None:
     with (
         open(a.sortie, "w", encoding="utf-8", buffering=1) as sortie,
         open(a.sortie.with_suffix(".alertes.txt"), "w", encoding="utf-8", buffering=1) as alertes,
-        modele.Serveur(modele.obtenir(a.modele, CACHE), reglages(), modele.programme(CACHE, a.processeur)) as serveur,
+        modele.Serveur(modele.obtenir(a.modele, CACHE), reglages(), modele.programme(CACHE, a.processeur),
+                       modele_config(a.modele).get("reflexion")) as serveur,
     ):
         for cik in a.cik:
             ticker = tickers[cik]

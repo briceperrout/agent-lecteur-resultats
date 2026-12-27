@@ -8,6 +8,7 @@ from pathlib import Path
 import pytest
 import requests
 
+import lecteur
 from lecteur import Alerte, Panne, modele, reglages
 
 FAUX = Path(__file__).parent / "faux_llama.py"
@@ -147,3 +148,27 @@ def test_copie_seule(tmp_path, source, monkeypatch):
     demandes = source([b"poids", modele.Absent()])
     modele.obtenir("qwen", tmp_path, copie_seule=True)
     assert "releases/download/gel/m.gguf.00" in demandes[0]
+
+
+REFLEXION = {"arguments": {"reasoning_effort": "low"}, "arret": "<fin>", "suite": "<final>", "limite": 50}
+
+
+@pytest.mark.parametrize("scenario", ["normal", "pense trop"])
+def test_reflexion_avant_la_reponse(fichier, scenario):
+    """La réflexion est libre, puis fermée, même si elle est trop longue. La réponse garde son format imposé.
+
+    La date du jour que certains modèles reçoivent est figée : sinon, la même question changerait chaque jour.
+    """
+    with modele.Serveur(fichier(scenario), reglages(), FAUX, REFLEXION) as s:
+        r = s.demander("question", "root ::= x")
+    assert r.pensee == "je pense" and len(r.probabilites) == 5
+
+
+def test_sans_reflexion(fichier):
+    with modele.Serveur(fichier(), reglages(), FAUX) as s:
+        assert s.demander("question", "root ::= x").pensee == ""
+
+
+@pytest.mark.parametrize("nom", ["gemma", "gptoss"])
+def test_reflexion_des_candidats(nom):
+    assert set(lecteur.modele_config(nom)["reflexion"]) == {"arguments", "arret", "suite", "limite"}

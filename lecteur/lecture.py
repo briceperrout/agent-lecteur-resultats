@@ -26,6 +26,7 @@ class Lecture:
     reponse: str  # telle que le modèle l'a donnée
     probabilites: list[dict[int, float]]
     secondes: float
+    pensee: str = ""
 
     @property
     def fausses(self) -> list[str]:
@@ -57,7 +58,7 @@ def lire(communique: Communique, texte: str, serveur, modele: str, ordre: int = 
         raise Alerte("réponse incomplète : une note manque")
     notes = controler(r.texte, dict(zip(criteres, r.probabilites, strict=True)), donne, criteres)
     return Lecture(communique, modele, ordre, empreinte(texte), coupe, len(donne), conditions, empreinte(question + format_impose),
-                   notes, total(notes), r.texte, r.probabilites, r.secondes)
+                   notes, total(notes), r.texte, r.probabilites, r.secondes, r.pensee)
 
 
 def rejouer(lecture: Lecture, texte: str) -> str | None:
