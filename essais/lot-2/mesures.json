@@ -1,0 +1,25 @@
+{
+  "lot": 2,
+  "seuils": {
+    "citations": 0.95,
+    "stabilite": 0.8,
+    "classement": 0.8,
+    "pertinence": 0.9
+  },
+  "correcteur": "claude",
+  "modeles": {
+    "gemma": {
+      "citations": 1.0,
+      "stabilite": 0.8732,
+      "classement": 0.9362,
+      "pertinence": 0.6,
+      "accord": 9,
+      "secondes": 1258.2,
+      "coupes": 14,
+      "non_dit": 0.24,
+      "reussi": false,
+      "conditions": "d73a79209541196a05125015838e029e99927fd747bf23a5038db190c6fd717a"
+    }
+  },
+  "choix": null
+}
