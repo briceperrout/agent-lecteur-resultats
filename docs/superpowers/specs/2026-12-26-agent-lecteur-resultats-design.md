@@ -129,6 +129,8 @@ Les communiqués d'essai viennent de la saison de novembre 2026. Ils servent à 
 - **Texte lu :** 10 000 jetons au lieu de 8 000.
 - **Second candidat :** gpt-oss-20b, licence Apache 2.0, 13 minutes par communiqué. La date du jour que ce modèle reçoit est figée.
 - Les réglages se font sur les 20 communiqués déjà notés des lots 1 et 2.
+- **Cas que la grille ne prévoyait pas :** si le bénéfice officiel et le bénéfice ajusté baissent tous les deux, sans élément exceptionnel, la note « qualité du bénéfice » est -1. Une charge de restructuration, même petite, vaut -1 en « mauvaises nouvelles », comme dans l'exemple de la grille.
+- **gpt-oss-20b écarté** après la quatrième mise au point : corrélation de 0,70 avec les notes de référence, contre 0,87 pour Gemma.
 
 **Deux modèles essayés :** Qwen3.5-9B et Gemma 4 12B, tous deux sous licence Apache 2.0. On garde celui qui passe les trois essais avec la meilleure stabilité.
 

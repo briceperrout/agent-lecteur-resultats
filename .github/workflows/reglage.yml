@@ -42,7 +42,7 @@ jobs:
       fail-fast: false
       max-parallel: 20
       matrix:
-        modele: [gemma, gptoss]
+        modele: [gemma]
         cik: ${{ fromJSON(needs.tirage.outputs.ciks) }}
     steps:
       - uses: actions/checkout@v4
@@ -64,7 +64,7 @@ jobs:
           name: lectures-${{ matrix.modele }}-${{ matrix.cik }}
           path: sortie
           retention-days: 30
-  # Seulement quand les 40 machines ont fini. Après une panne : « Re-run failed jobs », et cette étape suit.
+  # Seulement quand les 20 machines ont fini. Après une panne : « Re-run failed jobs », et cette étape suit.
   rassembler:
     needs: [tirage, lire]
     runs-on: ubuntu-24.04
@@ -81,7 +81,7 @@ jobs:
           D="essais/reglage-$LOT"
           mkdir -p "$D"
           cp recu/tirage/* "$D/"
-          for m in gemma gptoss; do
+          for m in gemma; do
             cat recu/lectures-$m-*/*.jsonl > "$D/lectures-$m.jsonl"
             cat recu/lectures-$m-*/*.alertes.txt > "$D/alertes-$m.txt"
             wc -l "$D/lectures-$m.jsonl" "$D/alertes-$m.txt"
