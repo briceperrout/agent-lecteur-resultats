@@ -30,8 +30,8 @@ class FauxServeur:
     def compter(self, t):
         return len(t.split())
 
-    def demander(self, consigne, grammaire):
-        self.consignes.append((consigne, grammaire))
+    def demander(self, consigne, grammaire, brouillon):
+        self.consignes.append((consigne, grammaire, brouillon))
         r = self.suite.pop(0)
         if isinstance(r, Exception):
             raise r
@@ -52,7 +52,7 @@ def test_relecture_avec_le_deuxieme_ordre(premiere):
     r = lire_officiel(C, TEXTE, s, "qwen")
     assert (r.ordre, r.total) == (1, 2.0)
     assert [n.critere for n in r.notes] == list(ORDRES[1])
-    assert s.consignes[0][1] != s.consignes[1][1]
+    assert s.consignes[0][1] != s.consignes[1][1] and s.consignes[0][2] != s.consignes[1][2]
 
 
 def test_deux_echecs():

@@ -5,7 +5,7 @@ import pytest
 import yaml
 
 from lecteur import RACINE
-from lecteur.consigne import CRITERES, ORDRES, consigne, grammaire, neutraliser
+from lecteur.consigne import CRITERES, ORDRES, consigne, grammaire, grammaire_du_brouillon, neutraliser
 
 
 def test_cinq_ordres_equilibres():
@@ -112,3 +112,14 @@ def test_la_consigne_demande_un_seul_passage_continu():
 def test_precisions_de_notation():
     c = consigne("x", CRITERES)
     assert "no size is given, use the milder grade" in c and "whole company, not for one segment" in c
+
+
+@pytest.mark.parametrize("ordre", ORDRES)
+def test_le_brouillon_traite_chaque_critere_une_fois_et_reste_court(ordre):
+    """Libre, la réflexion était coupée avant le dernier critère : le format impose les cinq, avec une longueur limitée."""
+    g = grammaire_du_brouillon(ordre)
+    racine = next(x for x in g.splitlines() if x.startswith("root"))
+    assert re.findall(r"\[(\w+)\]", racine) == list(ordre)
+    assert racine.count('grade: " [1-5]') == racine.count('facts: " faits') == racine.count('passage: " extrait') == 5
+    longueurs = [int(n) for n in re.findall(r"\{\d+,(\d+)\}", g)]
+    assert len(longueurs) == 3 and 5 * sum(longueurs) <= 5000

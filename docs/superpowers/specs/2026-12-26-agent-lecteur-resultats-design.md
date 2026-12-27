@@ -131,6 +131,8 @@ Les communiqués d'essai viennent de la saison de novembre 2026. Ils servent à 
 - Les réglages se font sur les 20 communiqués déjà notés des lots 1 et 2.
 - **Cas que la grille ne prévoyait pas :** si le bénéfice officiel et le bénéfice ajusté baissent tous les deux, sans élément exceptionnel, la note « qualité du bénéfice » est -1. Une charge de restructuration, même petite, vaut -1 en « mauvaises nouvelles », comme dans l'exemple de la grille.
 - **gpt-oss-20b écarté** après la quatrième mise au point : corrélation de 0,70 avec les notes de référence, contre 0,87 pour Gemma.
+- **Brouillon imposé :** à la cinquième mise au point, la réflexion libre était coupée pour les 20 communiqués, avant d'avoir traité tous les critères, et environ 84 % des citations étaient pertinentes. Elle est remplacée par un brouillon court au format imposé : pour chaque critère, les chiffres, la note et le passage.
+- **La sixième mise au point est la dernière.** Si la pertinence ne dépasse pas nettement 90 %, Brice choisit entre lancer le lot 3 quand même et partir fin mai.
 
 **Deux modèles essayés :** Qwen3.5-9B et Gemma 4 12B, tous deux sous licence Apache 2.0. On garde celui qui passe les trois essais avec la meilleure stabilité.
 
