@@ -1,0 +1,18 @@
+{
+  "debut_exclu": "2026-08-30",
+  "fin_incluse": "2026-11-29",
+  "fichiers": {
+    "consigne/consigne.txt": "6acb62497e9d816d9224202249a5b2200af2a981e6dd571732017a5ee29ed7a8",
+    "consigne/criteres.yaml": "5e4f8fc837f8a7fab634ec2ee712dce7dd1dce8d81c6664675f4d95c1609769f",
+    "contraintes.txt": "cfc8fc56cb8274c557ce8985f4196b1b52ec633b9ccf8607aa963d9fb58a3a4e",
+    "lecteur/__init__.py": "2841c3f1de7d717865289c36b81fa9ac7c92e1fae5496666b99a9c2d0d097cb2",
+    "lecteur/consigne.py": "12b3064fe3889a4f0969f37525095f310ef6502275aa1f8e62f4685c6b490ed5",
+    "lecteur/controle.py": "bf37adf27ed086de007c2db4771356e6bcf822264565db0417468724854c631d",
+    "lecteur/extraction.py": "8f1e2ae176ba8ec45df7d8b6e28077d1aecb400eb9d04770132cc0d770a91a77",
+    "lecteur/lecture.py": "77376281b2b7edec35c1699ec743335523ced2699ef746b49456cff3241938fa",
+    "lecteur/modele.py": "b148de2a264a45ab843980f0ea2c0a88662b86347d326d990fc5e71bca8ad53b",
+    "lecteur/sec.py": "d0e72330a60b9c86b0d6a6f59316eab1c10832f910cb3727c5aa7a6b5ac4b103",
+    "llama.yaml": "f378f395511472f2dddb7624923a00c318c104671534ac65d82bc5be28304f9b",
+    "modeles.yaml": "395f1c4f53bcbbc4b975f9c4606beb17a8a3afcb83abbaff6bab5da6f633b606"
+  }
+}
