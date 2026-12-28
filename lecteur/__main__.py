@@ -9,7 +9,7 @@ import time
 from datetime import date, datetime
 from pathlib import Path
 
-from lecteur import RACINE, Alerte, Panne, decision, essais, extraction, gel, lecture, modele, modele_config, passage, reconnaissance, reglages, sec
+from lecteur import RACINE, Alerte, Panne, decision, essais, extraction, gel, lecture, modele, modele_config, passage, reconnaissance, registre, reglages, sec
 from lecteur.cadre import Cadre, cadre
 from lecteur.registre import Refus, ligne_lecture, ligne_refus
 
@@ -64,6 +64,7 @@ def _analyseur() -> argparse.ArgumentParser:
     pa.add_argument("--sortie", type=Path, required=True)
     en = commandes.add_parser("enregistrer", help="contrôler puis archiver les résultats des machines")
     en.add_argument("--travail", type=Path, required=True)
+    commandes.add_parser("ajout-seul", help="vérifier qu'aucune ligne publiée n'a changé depuis le dernier commit")
     commandes.add_parser("decider", help="publier les positions, si une décision est attendue")
     en.add_argument("--sorties", type=Path, required=True, help="dossier des fichiers écrits par les machines")
     return a
@@ -100,6 +101,14 @@ def _enregistrer(a: argparse.Namespace) -> None:
 def _decider(a: argparse.Namespace) -> None:
     d = decision.decider(_cadre(), _maintenant(), os.environ.get("SEC_CONTACT", ""))
     print("aucune décision à publier" if d is None else json.dumps(d, ensure_ascii=False))
+    if d and (alerte := decision.alerte_grave(d)) and (sortie := os.environ.get("GITHUB_OUTPUT")):
+        with open(sortie, "a", encoding="utf-8") as f:
+            f.write(f"alerte={alerte}\n")
+
+
+def _ajout_seul(a: argparse.Namespace) -> None:
+    registre.verifier_ajout_seul(RACINE, _cadre().dossier)
+    print("rien de publié n'a changé")
 
 
 def _reconnaissance(a: argparse.Namespace) -> None:
@@ -264,7 +273,7 @@ def _fichiers(a: argparse.Namespace) -> None:
 
 COMMANDES = {
     "reconnaissance": _reconnaissance, "lire": _lire, "tirer": _tirer, "tirer-reglage": _tirer_reglage, "mesurer": _mesurer, "liste": _liste, "verifier": _verifier, "fichiers": _fichiers,
-    "passage": _passage, "enregistrer": _enregistrer, "decider": _decider,
+    "passage": _passage, "enregistrer": _enregistrer, "decider": _decider, "ajout-seul": _ajout_seul,
     "geler": lambda a: gel.geler(RACINE, a.modele),
     "reparer": lambda a: gel.reparer(RACINE, a.fichiers, a.motif, os.environ.get("SEC_CONTACT", ""), a.relectures),
 }

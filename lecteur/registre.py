@@ -1,6 +1,7 @@
 """Archives d'une saison, en ajout seul : lectures, refus, journal. L'état d'une saison se recalcule toujours depuis ces lignes."""
 
 import json
+import subprocess
 from dataclasses import asdict, dataclass
 from datetime import date, datetime
 from pathlib import Path
@@ -101,3 +102,15 @@ def ajouter(chemin: Path, nouvelles: list[str], contact: str) -> None:
 def ecarts_d_ajout(avant: str, apres: str) -> bool:
     """Vrai si une ligne déjà publiée a changé ou disparu."""
     return not apres.startswith(avant)
+
+
+def verifier_ajout_seul(racine: Path, dossier: Path) -> None:
+    """Comparer les archives au dernier commit : aucune ligne publiée ne doit avoir changé."""
+    def git(*arguments: str) -> bytes:
+        return subprocess.run(["git", "-C", str(racine), *arguments], capture_output=True, check=True).stdout
+
+    relatif = dossier.relative_to(racine).as_posix()
+    for nom in filter(None, git("ls-tree", "-r", "-z", "--name-only", "HEAD", "--", relatif).decode().split("\0")):
+        fichier = racine / nom
+        if not fichier.exists() or ecarts_d_ajout(git("show", f"HEAD:{nom}").decode(), fichier.read_bytes().decode()):
+            raise Alerte(f"une ligne déjà publiée a changé ou disparu : {nom}")

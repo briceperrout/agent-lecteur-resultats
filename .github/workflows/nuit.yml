@@ -1,0 +1,143 @@
+name: nuit
+# Trois passages par jour, en temps universel : 0 h 17 ou 1 h 17 à New York, un rattrapage, puis 10 h 47 ou 11 h 47, dernier passage avant une décision.
+# Les passages en trop s'arrêtent d'eux-mêmes : le premier du jour travaille, les suivants seulement s'il reste quelque chose à faire.
+on:
+  schedule:
+    - cron: "17 5 * * *"
+    - cron: "17 11 * * *"
+    - cron: "47 15 * * *"
+  workflow_dispatch:
+  push:
+    branches: ["lancer/nuit"]
+permissions:
+  contents: read
+concurrency:
+  group: nuit
+  cancel-in-progress: false
+jobs:
+  chercher:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    outputs:
+      utile: ${{ steps.passage.outputs.utile }}
+      machines: ${{ steps.passage.outputs.machines }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install -q -e . -c contraintes.txt
+      - id: passage
+        run: python -m lecteur passage --sortie travail.json
+        env:
+          SEC_CONTACT: ${{ secrets.SEC_CONTACT }}
+      - uses: actions/upload-artifact@v4
+        with:
+          name: travail
+          path: travail.json
+          retention-days: 3
+
+  lire:
+    needs: chercher
+    if: needs.chercher.outputs.utile == 'true' && needs.chercher.outputs.machines != '[]'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 350
+    strategy:
+      fail-fast: false
+      max-parallel: 16
+      matrix:
+        machine: ${{ fromJSON(needs.chercher.outputs.machines) }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install -q -e . -c contraintes.txt
+      - uses: actions/download-artifact@v4
+        with:
+          name: travail
+      - run: python -m lecteur lire --travail travail.json --machine ${{ matrix.machine }} --secondes-max 13800 --sortie sortie/${{ matrix.machine }}.jsonl
+        env:
+          SEC_CONTACT: ${{ secrets.SEC_CONTACT }}
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: sortie-${{ matrix.machine }}
+          path: sortie
+          if-no-files-found: ignore
+          retention-days: 3
+
+  enregistrer:
+    needs: [chercher, lire]
+    if: always() && needs.chercher.result == 'success' && needs.chercher.outputs.utile == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    permissions:
+      contents: write
+    outputs:
+      alerte: ${{ steps.publier.outputs.alerte }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install -q -e . -c contraintes.txt
+      - uses: actions/download-artifact@v4
+        with:
+          path: ../recu
+      - id: publier
+        env:
+          SEC_CONTACT: ${{ secrets.SEC_CONTACT }}
+          BRANCHE: ${{ github.ref_name }}
+        run: |
+          git config user.name "agent-lecteur"
+          git config user.email "agent-lecteur@users.noreply.github.com"
+          mkdir -p ../sorties
+          find ../recu -path '*/sortie-*' -name '*.jsonl' -exec cp {} ../sorties/ \;
+          deposer() {
+            python -m lecteur ajout-seul
+            for d in resultats repetition; do [ ! -d "$d" ] || git add "$d"; done
+            git diff --cached --quiet || git commit -qm "$1"
+          }
+          # Si la branche a bougé entre-temps, tout est refait sur sa dernière version.
+          for essai in 1 2 3; do
+            git fetch -q origin "$BRANCHE"
+            git reset -q --hard "origin/$BRANCHE"
+            python -m lecteur enregistrer --travail ../recu/travail/travail.json --sorties ../sorties
+            deposer "Passage du $(TZ=America/New_York date '+%Y-%m-%d %H:%M')"
+            decision=faite
+            python -m lecteur decider || decision=echec
+            [ "$decision" = echec ] || deposer "Décision du $(TZ=America/New_York date +%Y-%m-%d)"
+            if git push -q origin "HEAD:$BRANCHE"; then
+              [ "$decision" = faite ]
+              exit
+            fi
+            sleep 20
+          done
+          echo "la branche bouge sans arrêt : rien n'a été publié"
+          exit 1
+
+  prevenir:
+    needs: [chercher, lire, enregistrer]
+    if: always() && (contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled') || needs.enregistrer.outputs.alerte != '')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      issues: write
+    steps:
+      - name: ouvrir un ticket, ou compléter celui qui est déjà ouvert
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          ALERTE: ${{ needs.enregistrer.outputs.alerte }}
+          ETAPES: "recherche : ${{ needs.chercher.result }}, lecture : ${{ needs.lire.result }}, enregistrement : ${{ needs.enregistrer.result }}"
+          LIEN: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          titre="${ALERTE:-Passage de nuit en échec}"
+          texte="$(printf '%s\n\nÉtapes : %s\n\nDétail : %s' "$titre" "$ETAPES" "$LIEN")"
+          numero="$(TITRE="$titre" gh issue list --state open --limit 100 --json number,title --jq '[.[] | select(.title == env.TITRE)][0].number // empty')"
+          if [ -n "$numero" ]; then
+            gh issue comment "$numero" --body "$texte"
+          else
+            gh issue create --title "$titre" --body "$texte"
+          fi

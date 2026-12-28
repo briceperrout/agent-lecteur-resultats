@@ -99,3 +99,14 @@ def decider(c: Cadre, maintenant: datetime, contact: str, cotee: Callable[[int, 
     ajouter(fichier, [*([] if fichier.exists() or not r["positions"] else [ENTETE]), *r["positions"]], contact)
     ajouter(c.dossier / "decisions.jsonl", [json.dumps(ligne, ensure_ascii=False)], contact)
     return ligne
+
+
+def alerte_grave(d: dict) -> str | None:
+    """Titre du ticket à ouvrir, si la décision n'est pas celle d'un jour normal."""
+    if d["etat"] == "positions" and d["execution"] == d["decision"]:
+        return None
+    motif = {
+        "positions": f"publiée en retard, appliquée à la clôture du {d['execution']}", "manquee": "manquée, rien n'a été publié à temps",
+        "sp500": f"en S&P 500, seulement {d['notees']} entreprises notées", "conservees": f": positions conservées, seulement {d['notees']} entreprises notées",
+    }[d["etat"]]
+    return f"Décision du {d['decision']} {motif}"
