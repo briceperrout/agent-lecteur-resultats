@@ -22,7 +22,7 @@ jobs:
       - id: lot
         run: |
           LOT="${GITHUB_REF_NAME##*-}"
-          CIKS="$(python -m lecteur tirer-reglage --debut 2026-08-30 --fin 2026-11-29 --neuves 0 20)"
+          CIKS="$(python -m lecteur tirer-reglage --debut 2026-08-30 --fin 2026-11-29 --neuves 20 40)"
           echo "lot=$LOT" >> "$GITHUB_OUTPUT"
           echo "ciks=$CIKS" >> "$GITHUB_OUTPUT"
         env:

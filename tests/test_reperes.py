@@ -37,6 +37,26 @@ def cites(critere, texte):
     ("demande", "Announced the new Inline Security Service, delivering guardrails to its customers through a cloud-delivered service"),
     ("demande", "We just delivered our sixth quarter of positive comp sales and customers responded with strong growth in every region"),
     ("demande", "Includes a pre-tax charge of $16 million for the impairment of our bag business and higher volumes sold to customers"),
+    # Mise au point 8 : erreurs sur les communiqués jamais lus.
+    ("previsions", "Acme will host a live webcast of its quarterly earnings call to discuss its results, business outlook and other matters today at 8:00 a.m. ET."),
+    ("demande", "Acme is a public utility engaged in the sale of natural gas to approximately 1.4 million customers throughout Michigan"),
+    ("demande", "The breadth of our portfolio positions us to capitalize on the consumer demand for flavor in every sip and bite"),
+    ("demande", "Acme continues to win new contract awards that align with its strengths in the Core. Notable highlights include the following:"),
+    ("demande", "The Best Mobile Networks in America 2026. Coverage award based on 5G coverage. Reprinted with permission."),
+    ("demande", "Demand deposits - interest-bearing | 63.7 | 62.4 | 46.0 | 1.3 | 2 | 17.7 | 39"),
+    ("demande", "The Company will host a webcast today to discuss third quarter earnings and market conditions as well as the full-year outlook"),
+    ("demande", "We consider these non-GAAP financial measures useful, and customers may see higher volumes in our recurring core business operating results"),
+    ("benefice", "The company expects 2026 operating earnings of $3.45 to $3.69 per share and reaffirms existing operating earnings guidance."),
+    ("benefice", "Income attributable to noncontrolling interest reflects elimination of the 25% minority interest and 3 other items"),
+    ("benefice", "Tax 1 | Net Earnings | Pre-Tax Earnings | Tax 1 | Net Earnings"),
+    ("marges", "Services and other gross margin | 70 | to | 100 | —"),
+    ("marges", "Operating earnings (non-GAAP) for the three months were $1.1 billion ($1.28 per share), compared to $921 million ($1.06 per share)"),
+    ("marges", "Packaging Solutions (PS) business segment operating profit (loss) was $427 million compared with $204 million in the second quarter"),
+    ("mauvaises_nouvelles", "Litigation (recoveries)/charges, net | (47) | — Operating earnings | 753"),
+    ("mauvaises_nouvelles", "1 Adjusted financial results are non-GAAP financial measures that exclude certain items, which include restructuring and severance costs"),
+    ("mauvaises_nouvelles", "the effect of amortization or impairment of purchased intangibles on the combined ratio."),
+    ("mauvaises_nouvelles", "contract termination fees, and costs to move operations from one location to another."),
+    ("mauvaises_nouvelles", "2026 and 2025 represent estimated amounts due to our former parent, including those related to a tax litigation in Germany."),
 ])
 def test_passages_refuses(critere, ligne):
     assert cites(critere, ligne) == []
@@ -59,6 +79,15 @@ def test_passages_refuses(critere, ligne):
     ("demande", "During the quarter, signed leases for 580,000 square feet of comparable retail space"),
     ("mauvaises_nouvelles", "Restructuring costs | 184 | - | 184 | 12 | -"),
     ("previsions", "Net income per diluted share guidance | $4.23 to $4.27 | $4.22 to $4.30"),
+    # Mise au point 8 : à garder.
+    ("demande", "Warm weather in the quarter was holding back consumer demand in several regions."),
+    ("demande", "with accelerating AI demand complemented by solid growth in automotive"),
+    ("demande", "Announces contract awards worth $2 billion with a national operator"),
+    ("mauvaises_nouvelles", "1 Reflect a noncash impairment charge of approximately $43.1 million related to a decision to cease operations"),
+    ("mauvaises_nouvelles", "Acquisition-related expenses | 117 | 152 | — | total"),
+    ("mauvaises_nouvelles", "Merger and integration | 55 | 69 | — | total"),
+    ("mauvaises_nouvelles", "During the quarter we recognized goodwill and other asset impairment charges related to our business in China."),
+    ("benefice", "Net income attributable to SLB of $735 million decreased 6% sequentially and 1% year on year"),
 ])
 def test_passages_acceptes(critere, ligne):
     assert ligne in cites(critere, ligne) or cites(critere, ligne) and ligne.startswith(cites(critere, ligne)[0])
@@ -99,6 +128,17 @@ def test_les_citations_deja_jugees():
     assert bonnes >= 55 and mauvaises / total_mauvaises <= 0.5, gardees
 
 
+def test_une_phrase_exclue_ne_masque_pas_sa_voisine():
+    texte = "Comp sales were up 2% this quarter. Warm weather was holding back consumer demand in several regions."
+    assert cites("demande", texte) == ["Warm weather was holding back consumer demand"]
+    assert en_parle("demande", texte)
+    assert cites("benefice", "The company reaffirms its guidance for the year. Net income was $5 million compared to $4 million last year.")
+
+
+def test_les_facteurs_de_risque_excluent_toute_la_ligne():
+    assert cites("demande", "This release contains forward-looking statements. Lower demand for our products may hurt our results.") == []
+
+
 def test_tous_les_criteres_ont_une_regle():
     for c in CRITERES:
         assert passages(c, "rien ici\nqui parle de quoi que ce soit") == []
@@ -128,6 +168,8 @@ def test_le_sujet_reste_pres_du_debut():
     ("mauvaises_nouvelles", "Goodwill impairment | — | 12 | 3 | 4", False),
     ("mauvaises_nouvelles", "Non-GAAP results exclude restructuring charges and litigation costs of any kind.", False),
     ("marges", "Operating margin | 32.0% | 33.4% | (140) bps", False),
+    ("mauvaises_nouvelles", "Acquisition-related expenses | 117 | 152 | — | total", True),
+    ("mauvaises_nouvelles", "Pension settlement charge | 187 | — | — | total", True),
 ])
 def test_non_dit_interdit_quand_le_communique_en_parle_clairement(critere, ligne, oblige):
     assert en_parle(critere, ligne) is oblige
