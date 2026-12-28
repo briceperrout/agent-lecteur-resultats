@@ -2,7 +2,7 @@
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-**Statut : à valider par Brice. Aucun code avant, et rien n'est modifié dans le juge.**
+**Statut : validé par Brice le 28 décembre 2026, avec ses six points. Construction en février 2027, sur une branche à part du juge.**
 
 **Goal:** chaque mois, le mail du juge contient une fiche sur l'agent : sa courbe, ses trois témoins et ses deux verdicts. Les 14 stratégies ne changent pas d'un centime.
 
@@ -12,7 +12,7 @@
 
 **Spec:** `docs/superpowers/specs/2026-12-26-agent-lecteur-resultats-design.md` (dépôt de l'agent), parties 7, 9, 10, 11 et 13.
 
-## Ce que Brice valide avec ce plan
+## Ce que Brice a validé avec ce plan
 
 | N° | Proposition | Pourquoi |
 |---|---|---|

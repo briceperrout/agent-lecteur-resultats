@@ -173,7 +173,7 @@ Frais : 0,10 % de chaque montant échangé, comme les autres stratégies d'actio
 **Le portefeuille est prometteur** s'il bat les trois témoins **[Brice]** : le S&P 500, au moins 900 des 1 000 tirages, et le portefeuille sans LLM.
 
 - Sinon, l'affichage est « non démontré ». « Prometteur » n'est pas une preuve.
-- Une saison sans décision valable ne compte pas comme réussie. Elle reste dans les 12. **[Proposé]**
+- Une saison sans décision valable ne compte pas comme réussie. Elle reste dans les 12 et n'entre pas dans les moyennes. **[Brice, 28 décembre 2026]**
 
 ## 11. Lien avec le juge
 
