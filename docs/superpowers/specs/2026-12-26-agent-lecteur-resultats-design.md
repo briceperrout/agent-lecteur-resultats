@@ -145,9 +145,11 @@ Les communiqués d'essai viennent de la saison de novembre 2026. Ils servent à 
 
 **Après le lot 3 : mieux choisir les citations.** La grille et les seuils ne changent pas.
 
-- **Passages permis par critère** (`lecteur/reperes.py`) : une citation doit parler du critère et contenir les chiffres nécessaires. Un en-tête, un EBITDA cité pour une marge ou un tableau de neuf mois ne sont plus possibles. Sur les 80 citations déjà jugées des lots 2 et 3, la règle garde au moins 95 % des bonnes et écarte au moins la moitié des mauvaises.
+- **Passages permis par critère** (`lecteur/reperes.py`) : une citation doit parler du critère et contenir les chiffres nécessaires. Un en-tête, un EBITDA cité pour une marge ou un tableau de neuf mois ne sont plus possibles. Sur les 80 citations déjà jugées des lots 2 et 3, la règle garde 55 bonnes sur 58 et écarte 13 mauvaises sur 22.
 - **Liste montrée au modèle :** les premières lignes trouvées pour chaque critère, pour éviter les « NON DIT » faux.
 - **Brouillon imposé** de la sixième mise au point : complet et plus rapide.
+- **« NON DIT » interdit** quand un passage parle clairement de la demande, ou qu'une rangée de tableau donne une restructuration ou une dépréciation du trimestre.
+- **Mise au point 7 (28 décembre 2026), sur les 30 communiqués notés des lots 1 à 3 :** 130 citations pertinentes sur 150, soit 87 % (90 % sur le lot 2, contre 60 % avant ; 86 % sur le lot 3, contre 84 %). Classement 0,86, accord entre les deux ordres 0,97, 36 minutes par communiqué. Les règles ont ensuite été resserrées.
 - Ces règles ont été écrites en regardant les lots 2 et 3. Leur vraie mesure sera le lot 4, en mars, sur des communiqués jamais vus.
 
 **Deux modèles essayés :** Qwen3.5-9B et Gemma 4 12B, tous deux sous licence Apache 2.0. On garde celui qui passe les trois essais avec la meilleure stabilité.

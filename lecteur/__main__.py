@@ -43,6 +43,7 @@ def _analyseur() -> argparse.ArgumentParser:
     ti.add_argument("--lot", type=int, required=True)
     tr = commandes.add_parser("tirer-reglage", help="reprendre les communiqués déjà vus et déjà notés, pour une mise au point")
     _periode(tr)
+    tr.add_argument("--neuves", type=int, nargs=2, metavar=("DEBUT", "FIN"), help="ajouter des communiqués jamais lus, pris à ces rangs de la répétition")
     commandes.add_parser("tirer-repetition", help="tirer au sort les entreprises de la répétition générale")
     me = commandes.add_parser("mesurer", help="mesurer un lot d'essai et choisir le modèle")
     me.add_argument("--lot", type=int, required=True)
@@ -223,7 +224,10 @@ def _tirer(a: argparse.Namespace) -> None:
 
 
 def _tirer_reglage(a: argparse.Namespace) -> None:
-    lot = essais.composer_reglage(RACINE, a.debut, a.fin, os.environ.get("SEC_CONTACT", ""))
+    contact = os.environ.get("SEC_CONTACT", "")
+    lot = essais.composer_reglage(RACINE, a.debut, a.fin, contact)
+    if a.neuves:
+        lot += essais.composer_neuves(RACINE, *a.neuves, a.debut, a.fin, contact)
     essais.ecrire_tirage(RACINE / "essais/reglage/tirage.csv", lot)
     print(json.dumps([x.communique.cik for x in lot]))
 

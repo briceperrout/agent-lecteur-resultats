@@ -1,4 +1,4 @@
-# Mise au point de la consigne sur les 20 communiqués déjà vus et déjà notés des lots 1 et 2. Ne compte pas comme un essai.
+# Mise au point de la consigne sur les communiqués déjà vus et déjà notés des lots, plus quelques-uns jamais lus, pris dans la répétition. Ne compte pas comme un essai.
 # Lancement : pousser le code sur la branche lancer/reglage-K, où K est le numéro de la version.
 name: reglage
 on:
@@ -22,7 +22,7 @@ jobs:
       - id: lot
         run: |
           LOT="${GITHUB_REF_NAME##*-}"
-          CIKS="$(python -m lecteur tirer-reglage --debut 2026-08-30 --fin 2026-11-29)"
+          CIKS="$(python -m lecteur tirer-reglage --debut 2026-08-30 --fin 2026-11-29 --neuves 0 20)"
           echo "lot=$LOT" >> "$GITHUB_OUTPUT"
           echo "ciks=$CIKS" >> "$GITHUB_OUTPUT"
         env:
@@ -54,7 +54,7 @@ jobs:
         with:
           name: tirage
           path: tirage
-      - run: python -m lecteur lire --modele "$MODELE" --cik "$CIK" --tirage tirage/tirage.csv --ordres 0 1 --sortie "sortie/$MODELE-$CIK.jsonl"
+      - run: python -m lecteur lire --modele "$MODELE" --cik "$CIK" --tirage tirage/tirage.csv --ordres 0 --sortie "sortie/$MODELE-$CIK.jsonl"
         env:
           MODELE: ${{ matrix.modele }}
           CIK: ${{ matrix.cik }}

@@ -6,7 +6,7 @@ import re
 import yaml
 
 from lecteur import RACINE
-from lecteur.reperes import passages, reperes
+from lecteur.reperes import en_parle, passages, reperes
 
 CRITERES = ("previsions", "demande", "benefice", "marges", "mauvaises_nouvelles")
 ORDRES = tuple(CRITERES[i:] + CRITERES[:i] for i in range(len(CRITERES)))  # le premier est officiel, le deuxième sert à la relecture
@@ -53,7 +53,7 @@ def _regles_de_citation(ordre: tuple[str, ...], texte: str) -> list[str]:
         debuts = passages(critere, texte)
         utiles |= {fin for _, fin in debuts}
         regles.append(f"citation{n} ::= " + " | ".join(
-            [f'"{NON_DIT}"', *(f"{_litteral(' '.join(m for m, _ in mots[a:b]))} s{b}" for a, b in debuts)]))
+            [*([] if en_parle(critere, texte) else [f'"{NON_DIT}"']), *(f"{_litteral(' '.join(m for m, _ in mots[a:b]))} s{b}" for a, b in debuts)]))
     suites, suivant = [], False
     for i in range(len(mots) + 1):
         if suivant or i in utiles:

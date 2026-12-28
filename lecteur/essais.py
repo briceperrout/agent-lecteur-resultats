@@ -150,6 +150,21 @@ def composer_reglage(racine: Path, debut_exclu: date, fin_incluse: date, contact
     return list(vus.values())
 
 
+def composer_neuves(racine: Path, debut: int, fin: int, debut_exclu: date, fin_incluse: date, contact: str,
+                    chercher: Callable = dernier_communique, telecharger: Callable = recuperer) -> list[Tire]:
+    """Communiqués jamais lus, pris aux rangs [debut, fin[ de la répétition : ces entreprises sont déjà exclues des lots d'essai."""
+    neuves = []
+    for e in entreprises(racine / "repetition/entreprises.csv")[debut:fin]:
+        try:
+            c = chercher(e.cik, e.ticker, debut_exclu, fin_incluse, contact)
+            neuves.append(Tire(c, e.nom, empreinte(extraire(telecharger(c.url, contact)))))
+        except Panne:
+            raise
+        except Alerte:
+            continue
+    return neuves
+
+
 CHAMPS = ("cik", "ticker", "nom", "accession", "depose_le", "url", "empreinte")
 
 

@@ -4,19 +4,25 @@ import re
 
 MOTS_MINIMUM = 5  # par citation
 PAR_CRITERE, LONGUEUR = 8, 300  # lignes montrées au modèle
+ELOIGNEMENT = 40  # mots, au plus, entre le début du passage et sa preuve
 PORTEE = 25  # lignes de tableau rattachées à un titre de prévisions
 
 # Un vrai chiffre : ni une année, ni un trimestre, ni un appel de note.
-CHIFFRE = re.compile(r"(?<![\w.,])[($€£~-]*(?!(?:19|20)\d\d(?![\d,.%]))(?:\d[\d,]*\.?\d*)\)?\s?(?:%|bps|basis points|million|billion)?(?!\w)")
+CHIFFRE = re.compile(r"(?<![\w.,])[($€£~-]*(?!(?:19|20)\d\d(?![\d%]|[,.]\d))(?:\d[\d,]*\.?\d*)\)?\s?(?:%|bps|basis points|million|billion)?(?!\w)")
 DEBUT = re.compile(r"[.;:,!?|”\"•—]$")
 
 GUIDANCE = r"guidance|outlook|forecast|expect(?:s|ed|ations?)?|anticipat\w+|project(?:s|ed|ions?)|full[- ]year (?:20\d\d|view)|previous(?:ly)? (?:range|\$|\d)|prior guidance"
-CHANGEMENT = r"\b(?:rais\w+|increas\w+|lower\w+|cut\w*|reduc\w+|withdr\w+|reaffirm\w*|maintain\w*|updat\w+|tighten\w*|narrow\w*|no longer)\b"
+CHANGEMENT = r"\b(?:rais\w+|increas\w+|lower\w+|cut\w*|reduc\w+|withdr\w+|reaffirm\w*|maintain\w*|no longer)\b"
+MOIS = r"(?:January|February|March|April|May|June|July|August|September|October|November|December)"
+MOUVEMENT = r"(?:new|added|adding|record|strong\w*|robust|solid|healthy|higher|lower|ris\w+|rose|grew|grow\w*|up|down|increas\w+|declin\w+|decreas\w+|accelerat\w+|soft\w*|weak\w*|delay\w*)"
 SUJETS = {
     "previsions": rf"\b(?:{GUIDANCE})",
-    "demande": r"\b(?:orders?|backlog|book(?:ings?|ed)|demand|contracts?|contracted|customers?|consumers?|clients?|pipeline|agreements?|signed|occupancy"
-               r"|leas(?:ed|ing|es)|volumes?|shipments?|subscribers?|users?|adoption|commitments?|remaining performance obligations?|ARR|RPO|new rooms|awards?"
-               r"|soft(?:er|ness)? market|market conditions)\b",
+    # Un mot comme « clients » ne suffit pas : il lui faut un mouvement, tout près.
+    "demande": r"\b(?:orders?|backlog|book(?:ings?|ed)|demand|contracted|pipeline|signed|occupancy|leas(?:ed|ing|es)|shipments?|remaining performance obligations?"
+               r"|ARR|RPO|new rooms|awards?|agreements? (?:[^|.;]{0,40} )?with|(?:long-term|multi-?year|\d+-year)[^|.;]{0,80}(?:agreements?|contracts?)|commitments? from"
+               r"|adoption by|[\d,.]+ (?:million |billion )?(?:customers|subscribers|users)|soft(?:er|ness)? market|market conditions|uptake"
+               rf"|{MOUVEMENT}(?: [\w.-]+){{0,3}} (?:customers?|consumers?|clients?|volumes?|subscribers?|users?|commitments?|agreements?|contracts?|adoption)"
+               rf"|(?:customers?|consumers?|clients?|volumes?|subscribers?|users?|commitments?|contracts?|adoption)(?: [\w.,’'%-]+){{0,6}} {MOUVEMENT})\b",
     "benefice": r"\b(?:net (?:income|loss|earnings|\(loss\))|(?:income|earnings|profit) attributable|(?:earnings|income|loss|\(loss\)) per|EPS|FFO"
                 r"|(?:cash (?:flows?|provided|generated|used)[^|.;]{0,40}operat)|operating cash|(?:adjusted|operating|comparable|core) earnings|one-time|tariff refunds?)",
     # Un élément exceptionnel se cite avec son seul montant.
@@ -28,8 +34,8 @@ SUJETS = {
 }
 EXCLUS = {
     "previsions": r"forward-looking",
-    "demande": r"forward-looking|accounts receivable|cost of",
-    "benefice": r"adjustments to reconcile|\bapprox\b|forward-looking",
+    "demande": r"forward-looking|accounts receivable|cost of|impairment|\bcomp(?:arable)?(?: store)? sales",
+    "benefice": r"adjustments to reconcile|today reported|\bapprox\b|forward-looking",
     "marges": rf"\bapprox\b|forward-looking|EBITDA(?!\d?\s+margin)|\((?:previously|prior)|\b(?:guidance|outlook|expect(?:s|ed)?)\b",
     "mauvaises_nouvelles": r"forward-looking|risks? (?:and|factors)",
 }
@@ -39,6 +45,12 @@ TRIMESTRE = re.compile(r"\bthree\b|quarter|\b13 weeks", re.I)
 _SUJETS = {c: re.compile(r, re.I) for c, r in SUJETS.items()}
 _EXCLUS = {c: re.compile(r, re.I) for c, r in EXCLUS.items()}
 _EXCEPTIONNEL = re.compile(r"\bone-time|tariff refunds?", re.I)
+_DATE = re.compile(rf"\b{MOIS} \d{{1,2}}, 20\d\d", re.I)
+_RIEN = re.compile(r"^[^|]*\|\s*(?:[—–-]|\$?\s*[—–-]|0)\s*\|")  # rangée dont le premier chiffre, celui du trimestre, est vide
+_CLAIR = {  # ce dont un communiqué ne parle pas par hasard
+    "demande": re.compile(r"\b(?:backlog|bookings|orders|demand|uptake|occupancy|leased|signed (?:\w+ ){0,2}leases|remaining performance obligations?)\b", re.I),
+    "mauvaises_nouvelles": re.compile(r"^[^|]*\b(?:restructuring|impairment|severance)\b[^|]*\|\s*\(?\$?\s*\(?\d", re.I),
+}
 _GUIDANCE, _CHANGEMENT = re.compile(r"\b(?:guidance|outlook)\b", re.I), re.compile(CHANGEMENT, re.I)
 
 
@@ -46,9 +58,11 @@ def _fins(ligne: str, suite: list[str], critere: str, sous_un_titre: bool) -> li
     """Pour chaque début possible, la première position où le passage contient le sujet et les chiffres du critère."""
     if _EXCLUS[critere].search(ligne) or critere in ("benefice", "marges") and CUMUL.search(ligne) and not TRIMESTRE.search(ligne):
         return []
+    if critere == "benefice" and any("reconcile" in x.lower() for x in suite[:12]) or critere == "mauvaises_nouvelles" and _RIEN.search(ligne):
+        return []
     mots = [(m.start(), m.end()) for m in re.finditer(r"\S+", ligne)]
     sujets = [m.end() for m in _SUJETS[critere].finditer(ligne)], [m.start() for m in _SUJETS[critere].finditer(ligne)]
-    chiffres = [(m.start(), m.end()) for m in CHIFFRE.finditer(ligne)]
+    chiffres = [(m.start(), m.end()) for m in CHIFFRE.finditer(_DATE.sub(lambda m: " " * len(m[0]), ligne))]
     changements = [(m.start(), m.end()) for m in _CHANGEMENT.finditer(ligne)] if critere == "previsions" and _GUIDANCE.search(ligne) else []
     besoin = 1 if critere == "benefice" and _EXCEPTIONNEL.search(ligne) else CHIFFRES[critere]
     trouves = []
@@ -70,6 +84,8 @@ def _fins(ligne: str, suite: list[str], critere: str, sous_un_titre: bool) -> li
         fin, compte = max(sujet, min(preuves)), 0
         for j in range(i, len(mots)):
             compte += bool(re.search(r"\w", ligne[mots[j][0]:mots[j][1]]))
+            if j - i >= ELOIGNEMENT:
+                break
             if compte >= MOTS_MINIMUM and mots[j][1] >= fin:
                 trouves.append((i, j + 1))
                 break
@@ -99,6 +115,12 @@ def _par_ligne(critere: str, texte: str) -> list[tuple[int, str, list[tuple[int,
 def passages(critere: str, texte: str) -> list[tuple[int, int]]:
     """Débuts de passage autorisés : rangs, dans tout le texte, du premier mot et du mot qui suit le début imposé."""
     return [(rang + a, rang + b) for rang, _, debuts in _par_ligne(critere, texte) for a, b in debuts]
+
+
+def en_parle(critere: str, texte: str) -> bool:
+    """Vrai si un passage permis parle clairement du critère : « NON DIT » serait alors faux."""
+    clair = _CLAIR.get(critere)
+    return clair is not None and any(clair.search(ligne) for _, ligne, _ in _par_ligne(critere, texte))
 
 
 def reperes(ordre: tuple[str, ...], texte: str) -> str:

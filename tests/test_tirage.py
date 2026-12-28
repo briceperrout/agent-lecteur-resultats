@@ -85,3 +85,17 @@ def test_le_fichier_de_repetition_est_bien_celui_du_tirage():
     r = yaml.safe_load((RACINE / "repetition/regles.yaml").read_text())
     assert [str(r["decisions"][0]), str(r["lendemains"][0]), str(r["depuis"])] == ["2027-02-26", "2027-03-01", "2027-01-10"]
     assert (r["portefeuille"]["nombre"], r["minimum_notees"], r["modele"]) == (10, 90, "gemma")
+
+
+def test_communiques_neufs_pris_dans_la_repetition(tmp_path):
+    """Pour un contrôle honnête pendant la mise au point, sans toucher aux entreprises du futur lot 4."""
+    from datetime import date
+    (tmp_path / "repetition").mkdir()
+    (tmp_path / "repetition/entreprises.csv").write_text("cik,ticker,nom,rang_taille\n" + "".join(f"{i},T{i},N{i},{i}\n" for i in range(1, 7)))
+
+    def sans_la_3(cik, ticker, *a):
+        if cik == 3:
+            raise Alerte("pas de communiqué")
+        return chercher(cik, ticker)
+    neuves = essais.composer_neuves(tmp_path, 1, 5, date(2026, 8, 30), date(2026, 11, 29), "a@b", sans_la_3, lambda u, c: HTML)
+    assert [x.communique.cik for x in neuves] == [2, 4, 5]

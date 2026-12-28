@@ -61,7 +61,6 @@ def possibles(texte, critere, ordre=CRITERES):
             for x in suites(m[2]):
                 yield json.loads(m[1]) + x
     regle = regles[f"citation{ordre.index(critere)}"]
-    assert regle.startswith('"NON DIT"')
     return {json.loads(f'"{json.loads(debut)}{x}"') for debut, suite in re.findall(r'("(?:[^"\\]|\\.)*") (s\d+)', regle) for x in suites(suite)}
 
 
@@ -124,3 +123,8 @@ def test_le_brouillon_traite_chaque_critere_une_fois_et_reste_court(ordre):
     assert racine.count('grade: " [1-5]') == racine.count('facts: " faits') == racine.count('passage: " extrait') == 5
     longueurs = [int(n) for n in re.findall(r"\{\d+,(\d+)\}", g)]
     assert len(longueurs) == 3 and 5 * sum(longueurs) <= 5000
+
+
+def test_non_dit_interdit_si_le_communique_en_parle():
+    regles = dict(x.split(" ::= ", 1) for x in grammaire(CRITERES, TEXTE).splitlines())
+    assert "NON DIT" not in regles["citation1"] and "NON DIT" in regles["citation3"]
