@@ -203,7 +203,7 @@ def lire_feuille(contenu: str) -> dict[int, int]:
 
 
 def _lire_lectures(fichier: Path, tires: list[Tire]) -> list[Lecture]:
-    lectures = [Lecture.depuis_ligne(x) for x in fichier.read_text(encoding="utf-8").splitlines()]
+    lectures = [Lecture.depuis_ligne(x) for x in fichier.read_text(encoding="utf-8").split("\n") if x]
     if not lectures:
         raise Alerte("aucune lecture")
     if {x.modele for x in lectures} != {fichier.stem.removeprefix("lectures-")}:
@@ -230,7 +230,7 @@ COLONNES_PERTINENCE = ["cik", "entreprise", "critere", "note", "citation", "rais
 def _citations_a_juger(dossier: Path, modele: str) -> list[list[str]]:
     """Lecture officielle des dix communiqués du correcteur : cinquante notes, chacune avec sa citation."""
     noms = {x.communique.cik: x.nom for x in lire_tirage(dossier / "tirage.csv")[:NOTES_DE_BRICE]}
-    lectures = [Lecture.depuis_ligne(x) for x in (dossier / f"lectures-{modele}.jsonl").read_text(encoding="utf-8").splitlines()]
+    lectures = [Lecture.depuis_ligne(x) for x in (dossier / f"lectures-{modele}.jsonl").read_text(encoding="utf-8").split("\n") if x]
     par_cik = {x.communique.cik: x for x in lectures if x.ordre == 0}
     return [[str(cik), nom, n.critere, f"{n.note:+d}", n.citation, n.raison] for cik, nom in noms.items() for n in par_cik[cik].notes]
 

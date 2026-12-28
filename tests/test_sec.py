@@ -202,3 +202,26 @@ def test_un_dernier_depot_sans_piece_lisible_laisse_la_place_au_precedent():
 def test_aucun_resultat_trimestriel():
     with pytest.raises(Alerte, match="AAPL : pas de résultats trimestriels dans 0-26-1"):
         dernier({"0-26-1": ("2026-11-05", "20261105161502", [("EX-99.1", "p.htm")])}, {"p.htm": PRESENTATION})
+
+
+def faux_site(s, entetes, textes):
+    def lire(url, contact):
+        if "submissions" in url:
+            import json
+            return json.dumps(s).encode()
+        return (entetes if url.endswith("-index-headers.html") else textes)[url.split("/")[-2]]
+    return lire
+
+
+def test_rien_encore_n_est_pas_un_refus():
+    with pytest.raises(sec.PasEncore):
+        sec.dernier_communique(1, "T", date(2026, 8, 30), date(2026, 11, 29), CONTACT, faux_site(soumissions(), {}, {}))
+
+
+def test_un_refus_porte_le_numero_du_dernier_depot():
+    s = soumissions(("0-26-1", "8-K", "2.02", "2026-10-20"), ("0-26-2", "8-K", "2.02", "2026-11-05"))
+    e = {f"026{n}": entete(h, ("EX-10.1", "a.htm")).encode() for n, h in ((1, "20261020161500"), (2, "20261105161500"))}
+    with pytest.raises(Alerte, match="0-26-2") as a:
+        sec.dernier_communique(1, "T", date(2026, 8, 30), date(2026, 11, 29), CONTACT, faux_site(s, e, {}))
+    assert not isinstance(a.value, sec.PasEncore)
+    assert (a.value.accession, a.value.depose_le) == ("0-26-2", datetime(2026, 11, 5, 16, 15, tzinfo=NY))

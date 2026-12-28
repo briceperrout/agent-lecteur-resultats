@@ -10,6 +10,8 @@ RACINE = Path(__file__).resolve().parent.parent
 class Alerte(Exception):
     """Donnée absente ou rejetée. Elle est signalée, jamais remplacée par une valeur inventée."""
 
+    accession = depose_le = None  # le dépôt en cause, quand il est connu
+
 
 class Panne(Alerte):
     """Problème technique passager : la même demande peut réussir plus tard. L'entreprise n'est pas écartée pour autant."""

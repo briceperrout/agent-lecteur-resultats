@@ -179,7 +179,7 @@ def _refus(ecart: str, ticker: str) -> Alerte:
 
 
 def _lectures(fichier: Path) -> list[Lecture]:
-    return [Lecture.depuis_ligne(x) for x in fichier.read_text(encoding="utf-8").splitlines()]
+    return [Lecture.depuis_ligne(x) for x in fichier.read_text(encoding="utf-8").split("\n") if x]
 
 
 def _rejouer_le_lot(racine: Path, lectures: list[Lecture], contact: str, telecharger: Callable, chercher: Callable) -> None:

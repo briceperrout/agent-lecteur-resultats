@@ -2,7 +2,7 @@
 
 import json
 from dataclasses import asdict, dataclass
-from datetime import datetime
+from datetime import date, datetime
 from pathlib import Path
 
 from lecteur import Alerte
@@ -47,7 +47,18 @@ def dossier_de(c: Cadre, s: Saison) -> Path:
 
 
 def lignes(chemin: Path) -> list[str]:
-    return chemin.read_text(encoding="utf-8").splitlines() if chemin.exists() else []
+    """Coupées au seul retour à la ligne : une citation peut contenir d'autres séparateurs, que `splitlines` prendrait pour une fin de ligne."""
+    return [x for x in chemin.read_text(encoding="utf-8").split("\n") if x] if chemin.exists() else []
+
+
+def decisions(c: Cadre) -> dict[date, dict]:
+    return {date.fromisoformat(x["decision"]): x for x in map(json.loads, lignes(c.dossier / "decisions.jsonl"))}
+
+
+def decision_attendue(c: Cadre, jour: date) -> Saison | None:
+    """Première décision arrivée à son jour, ou dépassée, et pas encore inscrite."""
+    faites = decisions(c)
+    return next((s for s in c.saisons if s.decision <= jour and s.decision not in faites), None)
 
 
 def etat(c: Cadre, s: Saison) -> Etat:

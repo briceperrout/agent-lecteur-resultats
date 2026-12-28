@@ -23,6 +23,10 @@ REPORT_DE_DATE = timedelta(days=5)  # la SEC date du jour ouvré suivant un dép
 LISIBLES = (".htm", ".html", ".txt")
 
 
+class PasEncore(Alerte):
+    """Aucun dépôt de résultats dans la période : l'entreprise n'a pas encore publié."""
+
+
 @dataclass(frozen=True)
 class Entreprise:
     cik: int
@@ -125,7 +129,7 @@ def dernier_communique(
         if debut_exclu < heure.date() <= fin_incluse:
             trouves.append((heure, numero, dossier, entete))
     if not trouves:
-        raise Alerte(f"{ticker} : aucun communiqué de résultats du {debut_exclu} exclu au {fin_incluse}")
+        raise PasEncore(f"{ticker} : aucun communiqué de résultats du {debut_exclu} exclu au {fin_incluse}")
     motif = ""
     for heure, numero, dossier, entete in sorted(trouves, reverse=True):
         try:
@@ -138,4 +142,6 @@ def dernier_communique(
         except Alerte as e:
             erreur = str(e)
         motif = motif or f"{erreur} dans {numero}"  # celui du dernier dépôt, le plus attendu
-    raise Alerte(f"{ticker} : {motif}")
+    alerte = Alerte(f"{ticker} : {motif}")
+    alerte.depose_le, alerte.accession = max(trouves)[:2]
+    raise alerte

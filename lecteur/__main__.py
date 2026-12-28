@@ -5,10 +5,11 @@ import json
 import os
 import subprocess
 import sys
-from datetime import date
+from datetime import date, datetime
 from pathlib import Path
 
-from lecteur import RACINE, Alerte, Panne, essais, extraction, gel, lecture, modele, modele_config, reconnaissance, reglages, sec
+from lecteur import RACINE, Alerte, Panne, essais, extraction, gel, lecture, modele, modele_config, passage, reconnaissance, reglages, sec
+from lecteur.cadre import Cadre, cadre
 
 CACHE = RACINE / "cache"
 LISTE_ESSAI = RACINE / "donnees/entreprises_essai.csv"
@@ -54,7 +55,31 @@ def _analyseur() -> argparse.ArgumentParser:
     co.add_argument("--modele", required=True)
     co.add_argument("--dossier", type=Path, required=True)
     co.add_argument("--copie-seule", action="store_true", help="n'utiliser que la copie gardée avec le projet")
+    pa = commandes.add_parser("passage", help="chercher les communiqués à lire et les répartir entre les machines")
+    pa.add_argument("--sortie", type=Path, required=True)
     return a
+
+
+def _maintenant() -> datetime:
+    return datetime.now(sec.NEW_YORK)
+
+
+def _cadre() -> Cadre:
+    """Cadre du passage. Une fois les règles gelées, tout refuse de tourner si l'une d'elles a changé."""
+    if ecarts := gel.verifier(RACINE):
+        raise Alerte("le gel n'est pas respecté\n" + "\n".join(ecarts))
+    if (c := cadre(RACINE)) is None:
+        raise Alerte("ni gel ni répétition : il n'y a rien à faire tourner")
+    return c
+
+
+def _passage(a: argparse.Namespace) -> None:
+    t = passage.chercher(_cadre(), _maintenant(), os.environ.get("SEC_CONTACT", ""))
+    a.sortie.write_text(t.en_json(), encoding="utf-8")
+    if sortie := os.environ.get("GITHUB_OUTPUT"):
+        with open(sortie, "a", encoding="utf-8") as f:
+            f.write(f"utile={json.dumps(t.utile)}\nmachines={json.dumps(list(range(len(t.lots))))}\n")
+    print(f"{t.trouves} nouveau(x) communiqué(s) pour {len(t.lots)} machine(s), {t.restants} en attente, {len(t.refus)} refus", *t.alertes, sep="\n")
 
 
 def _reconnaissance(a: argparse.Namespace) -> None:
@@ -185,6 +210,7 @@ def _fichiers(a: argparse.Namespace) -> None:
 
 COMMANDES = {
     "reconnaissance": _reconnaissance, "lire": _lire, "tirer": _tirer, "tirer-reglage": _tirer_reglage, "mesurer": _mesurer, "liste": _liste, "verifier": _verifier, "fichiers": _fichiers,
+    "passage": _passage,
     "geler": lambda a: gel.geler(RACINE, a.modele),
     "reparer": lambda a: gel.reparer(RACINE, a.fichiers, a.motif, os.environ.get("SEC_CONTACT", ""), a.relectures),
 }

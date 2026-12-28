@@ -64,3 +64,10 @@ def test_ajout_seul(tmp_path):
     ajouter(f, [], CONTACT)
     ajouter(f, ["é"], CONTACT)
     assert f.read_text(encoding="utf-8") == "a\né\n"
+
+
+def test_un_separateur_rare_dans_une_citation_ne_coupe_pas_la_ligne(saison_avec):
+    from dataclasses import replace
+    x = lue(7)
+    x = replace(x, notes=[replace(n, citation="Orders\u2028rose\x85 22 percent compared") for n in x.notes])
+    assert saison_avec(x).notees[7] == x
