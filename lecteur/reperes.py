@@ -18,11 +18,11 @@ MOUVEMENT = r"(?:new|added|adding|record|strong\w*|robust|solid|healthy|higher|l
 SUJETS = {
     "previsions": rf"\b(?:{GUIDANCE})",
     # Un mot comme « clients » ne suffit pas : il lui faut un mouvement, tout près.
-    "demande": r"\b(?:orders?|backlog|book(?:ings?|ed)|contracted|pipeline|signed|occupancy|leas(?:ed|ing|es)|shipments?|remaining performance obligations?"
+    "demande": r"\b(?:orders?|backlog|book(?:ings?|ed)|contracted|pipeline(?! of (?:\w+ )?innovation)|signed|occupancy|leas(?:ed|ing|es)|shipments?|remaining performance obligations?"
                r"|ARR|RPO|new rooms|(?:contracts?|projects?) awards?|awarded|agreements? (?:[^|.;]{0,40} )?with|(?:long-term|multi-?year|\d+-year)[^|.;]{0,80}(?:agreements?|contracts?)|commitments? from"
                r"|adoption by|soft(?:er|ness)? market|market conditions|uptake"
-               rf"|{MOUVEMENT}(?: [\w.-]+){{0,3}} (?:customers?|consumers?|clients?|volumes?|subscribers?|users?|commitments?|agreements?|contracts?|adoption|demand)"
-               rf"|(?:customers?|consumers?|clients?|volumes?|subscribers?|users?|commitments?|contracts?|adoption|demand)(?: [\w.,’'%-]+){{0,6}} {MOUVEMENT})\b",
+               rf"|{MOUVEMENT}(?: [\w.-]+){{0,3}} (?:customers?|consumers?|clients?|volumes?|subscribers?|users?|commitments?|agreements?|contracts?|adoption|demand|membership|enrollment|rated issuance|issuance volumes?)"
+               rf"|(?:customers?|consumers?|clients?|volumes?|subscribers?|users?|commitments?|contracts?|adoption|demand|membership|enrollment|rated issuance|issuance volumes?)(?: [\w.,’'%-]+){{0,6}} {MOUVEMENT})\b",
     "benefice": r"\b(?:net (?:income|loss|earnings|\(loss\))|(?:income|earnings|profit) attributable|(?:earnings|income|loss|\(loss\)) per|EPS|FFO"
                 r"|(?:cash (?:flows?|provided|generated|used)[^|.;]{0,40}operat)|operating cash|(?:adjusted|operating|comparable|core) earnings|one-time|tariff refunds?)",
     # Un élément exceptionnel se cite avec son seul montant.
@@ -31,23 +31,24 @@ SUJETS = {
     "mauvaises_nouvelles": r"\b(?:impair\w+|restructur\w+|severance|litigation|lawsuits?|legal|settle\w*|investigat\w+|recalls?|closures?|clos(?:e|ing) (?:of|our|the|its)"
                            r"|shut\w*|fire|strike|terminat\w+|charges?|penalt\w+|disput\w+|write[- ]?(?:downs?|offs?)|incident|outages?|hurricane|separation"
                            r"|workforce|layoffs?|corrections?|MDCs?|optimization|transform\w*|cost[- ]reduction|weakness|delays?"
-                           r"|(?:acquisition|merger|integration)[- ]related (?:expenses?|costs?)|merger (?:and|&) integration)\b",
+                           r"|(?:acquisition|merger|integration)[- ]related (?:expenses?|costs?)|merger (?:and|&) integration"
+                           r"|extinguishment of debt|debt extinguishment|(?:negatively|unfavorabl[ey]) impact\w*)\b",
 }
 # Une phrase exclue ne masque pas ses voisines ; un avertissement sur les risques exclut toute la ligne.
 EXCLUS_LIGNE = {
-    "previsions": r"forward-looking",
-    "demande": r"forward-looking|accounts receivable|cost of|impairment|\bthe following:\s*$",
+    "previsions": r"forward-looking|\battain expected\b|, \(\d+\)\s*$",
+    "demande": r"forward-looking|^About (?!\d)|\bis (?:the|a) (?:global |world |leading )|practical expedient|accounts receivable|cost of|impairment|\bthe following:\s*$",
     "benefice": r"adjustments to reconcile|today reported|\bapprox\b|forward-looking",
     "marges": r"\bapprox\b|forward-looking",
     "mauvaises_nouvelles": r"forward-looking|risks? (?:and|factors)",
 }
 EXCLUS_PHRASE = {
     "previsions": r"\b(?:webcast|conference call)\b",
-    "demande": r"\bcomp(?:arable)?(?: store)? sales|\b(?:webcast|conference call)\b|\bnon-GAAP\b|\bdemand deposits",
+    "demande": r"\bcomp(?:arable)?(?: store)? sales|\b(?:webcast|conference call)\b|\bnon-GAAP\b|\bdemand deposits|\bexploration agreement",
     "benefice": r"\bguidance\b|attributable to (?:the )?non-?controlling",
     "marges": r"EBITDA(?!\d?\s+margin)|\((?:previously|prior)|\b(?:guidance|outlook|expect(?:s|ed)?)\b|\|\s*to\s*\|"
-              r"|\boperating earnings\b.*\bper share|\bbusiness segment operating",
-    "mauvaises_nouvelles": r"\bnon-GAAP\b|\(recover(?:y|ies)\)[^|]*\|\s*\$?\s*\(",
+              r"|\boperating earnings\b.*\bper share|\bbusiness segment operating|^(?!.*\b(?:operating|gross) (?:income )?margin).*\bsegment margin",
+    "mauvaises_nouvelles": r"\bnon-GAAP\b|\bimpact\w*[^.;|]*\b(?:currenc|foreign exchange)|\(recover(?:y|ies)\)[^|]*\|\s*\$?\s*\(",
 }
 CHIFFRES = {"previsions": 1, "demande": 0, "benefice": 2, "marges": 1, "mauvaises_nouvelles": 0}
 CUMUL = re.compile(r"\b(?:first )?(?:nine|six) months|year[- ]to[- ]date|\b(?:39|26) weeks", re.I)
@@ -62,9 +63,12 @@ _FAIT = re.compile(r"\b(?:recogni[sz]\w+|record(?:ed|s|ing)|incur\w+|announc\w+|
 _EXCEPTIONNEL = re.compile(r"\bone-time|tariff refunds?", re.I)
 _DATE = re.compile(rf"\b{MOIS} \d{{1,2}}(?:, 20\d\d)?\b", re.I)
 _RIEN = re.compile(r"^[^|]*\|\s*(?:[—–-]|\$?\s*[—–-]|0)\s*\|")  # rangée dont le premier chiffre, celui du trimestre, est vide
+_MARGE_SANS_CHIFFRE = re.compile(r"\b(?:higher|lower|improved|weaker|stronger) (?:\w+ ){0,3}margins?\b", re.I)  # se cite sans chiffre
 _CLAIR = {  # ce dont un communiqué ne parle pas par hasard
-    "demande": re.compile(r"\b(?:backlog|bookings|orders|demand|uptake|occupancy|leased|signed (?:\w+ ){0,2}leases|remaining performance obligations?)\b", re.I),
-    "mauvaises_nouvelles": re.compile(r"^[^|]*\b(?:restructuring|impairment|severance|settlement charge|(?:acquisition|merger|integration)[- ]related (?:expenses?|costs?)|merger (?:and|&) integration)\b[^|]*\|\s*\(?\$?\s*\(?\d", re.I),
+    "demande": re.compile(r"\b(?:backlog|bookings|orders|demand|uptake|occupancy|leased|signed (?:\w+ ){0,2}leases|remaining performance obligations?|ARR|membership|rated issuance)\b", re.I),
+    "mauvaises_nouvelles": re.compile(r"^[^|]*\b(?:restructuring|impairment|severance|settlement charge|(?:acquisition|merger|integration)[- ]related (?:expenses?|costs?)|merger (?:and|&) integration)\b[^|]*\|\s*\(?\$?\s*\(?\d"
+                                      r"|\b(?:negatively|unfavorabl[ey]) impact\w*(?: [^\s|]+){0,9} \$\d", re.I),
+    "marges": _MARGE_SANS_CHIFFRE,
 }
 
 
@@ -91,6 +95,8 @@ def _fins(ligne: str, suite: list[str], critere: str, sous_un_titre: bool) -> li
     chiffres = [(m.start(), m.end()) for m in CHIFFRE.finditer(_DATE.sub(lambda m: " " * len(m[0]), ligne))]
     changements = [(m.start(), m.end()) for m in _CHANGEMENT.finditer(ligne)] if critere == "previsions" and _GUIDANCE.search(ligne) else []
     besoin = 1 if critere == "benefice" and _EXCEPTIONNEL.search(ligne) else CHIFFRES[critere]
+    if critere == "marges" and _MARGE_SANS_CHIFFRE.search(ligne):
+        besoin = 0
     if critere == "mauvaises_nouvelles" and not chiffres and not _FAIT.search(ligne):
         return []
     trouves = []

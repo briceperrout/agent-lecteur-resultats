@@ -57,6 +57,14 @@ def cites(critere, texte):
     ("mauvaises_nouvelles", "the effect of amortization or impairment of purchased intangibles on the combined ratio."),
     ("mauvaises_nouvelles", "contract termination fees, and costs to move operations from one location to another."),
     ("mauvaises_nouvelles", "2026 and 2025 represent estimated amounts due to our former parent, including those related to a tax litigation in Germany."),
+    # Mise au point 9 : erreurs sur vingt autres communiqués jamais lus.
+    ("previsions", "the expiration of EPTCs and tariffs, attain expected levels of patient volumes and revenues and service mix, and control the costs, (4)"),
+    ("demande", "With strong performance across multiple businesses and a robust pipeline of innovation, we are well-positioned to deliver growth."),
+    ("demande", "I remain confident in our strategy, fueled by our differentiated portfolio and strong pipeline of meaningful innovation."),
+    ("demande", "About Acme. Acme is the global leader in connectivity. We build networks to support exponential growth in bandwidth demand."),
+    ("demande", "Signed an exploration agreement with Libya’s National Oil Corporation in the Sirte Basin, advancing its growth strategy"),
+    ("demande", "We have elected the practical expedient to not disclose remaining performance obligations for contracts with original terms of twelve months"),
+    ("marges", "Reported segment margin | 24.3% | 24.9% | total"),
 ])
 def test_passages_refuses(critere, ligne):
     assert cites(critere, ligne) == []
@@ -88,6 +96,16 @@ def test_passages_refuses(critere, ligne):
     ("mauvaises_nouvelles", "Merger and integration | 55 | 69 | — | total"),
     ("mauvaises_nouvelles", "During the quarter we recognized goodwill and other asset impairment charges related to our business in China."),
     ("benefice", "Net income attributable to SLB of $735 million decreased 6% sequentially and 1% year on year"),
+    # Mise au point 9 : à garder ou à trouver.
+    ("demande", "all-time record net new ARR and our all-time record pipeline entering the fourth quarter"),
+    ("demande", "Medical membership of approximately 44.9 million decreased by 487 thousand compared to the prior year"),
+    ("demande", "Rated issuance volume was down 2% with lower leveraged finance issuance in the quarter"),
+    ("demande", "ARR increased 8% year-over-year to $3.7 billion in the quarter"),
+    ("demande", "End market conditions continuing to improve, and customers are ordering again"),
+    ("marges", "Earnings increased primarily due to higher margins on refined product sales in the United States"),
+    ("marges", "Operating margin of 14.8% increased 640 basis points and segment margin of 21.3% expanded 370 basis points"),
+    ("mauvaises_nouvelles", "Net income was negatively impacted by $53 million from Loss on debt extinguishment"),
+    ("mauvaises_nouvelles", "resulting in an unfavorable impact on income before income taxes of approximately $400 million"),
 ])
 def test_passages_acceptes(critere, ligne):
     assert ligne in cites(critere, ligne) or cites(critere, ligne) and ligne.startswith(cites(critere, ligne)[0])
@@ -170,6 +188,13 @@ def test_le_sujet_reste_pres_du_debut():
     ("marges", "Operating margin | 32.0% | 33.4% | (140) bps", False),
     ("mauvaises_nouvelles", "Acquisition-related expenses | 117 | 152 | — | total", True),
     ("mauvaises_nouvelles", "Pension settlement charge | 187 | — | — | total", True),
+    # Mise au point 9.
+    ("mauvaises_nouvelles", "Restructuring charges and other initiative expenses (3) | 9 | 1 | 12 | 4", True),
+    ("mauvaises_nouvelles", "Net income was negatively impacted by $53 million from Loss on debt extinguishment", True),
+    ("mauvaises_nouvelles", "resulting in an unfavorable impact on income before income taxes of approximately $400 million", True),
+    ("demande", "Medical membership of approximately 44.9 million decreased by 487 thousand compared to the prior year", True),
+    ("demande", "ARR increased 8% year-over-year to $3.7 billion in the quarter", True),
+    ("marges", "Earnings increased primarily due to higher margins on refined product sales in the United States", True),
 ])
 def test_non_dit_interdit_quand_le_communique_en_parle_clairement(critere, ligne, oblige):
     assert en_parle(critere, ligne) is oblige
