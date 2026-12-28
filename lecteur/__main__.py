@@ -5,11 +5,13 @@ import json
 import os
 import subprocess
 import sys
+import time
 from datetime import date, datetime
 from pathlib import Path
 
 from lecteur import RACINE, Alerte, Panne, essais, extraction, gel, lecture, modele, modele_config, passage, reconnaissance, reglages, sec
 from lecteur.cadre import Cadre, cadre
+from lecteur.registre import Refus, ligne_lecture, ligne_refus
 
 CACHE = RACINE / "cache"
 LISTE_ESSAI = RACINE / "donnees/entreprises_essai.csv"
@@ -25,8 +27,11 @@ def _analyseur() -> argparse.ArgumentParser:
     commandes = a.add_subparsers(dest="commande", metavar="commande")
     li = commandes.add_parser("lire", help="lire et noter des communiqués")
     _periode(li, obligatoire=False)
-    li.add_argument("--modele", required=True)
-    li.add_argument("--cik", type=int, nargs="+", required=True)
+    li.add_argument("--travail", type=Path, help="lire la part d'une machine pour le passage en cours")
+    li.add_argument("--machine", type=int, help="avec --travail : numéro de la part à lire")
+    li.add_argument("--secondes-max", type=float, default=float("inf"), help="avec --travail : aucune lecture ne commence après")
+    li.add_argument("--modele")
+    li.add_argument("--cik", type=int, nargs="+")
     li.add_argument("--ordres", type=int, nargs="+", help="lectures d'essai, une par ordre des critères ; sinon, lecture officielle")
     li.add_argument("--sortie", type=Path, required=True)
     li.add_argument("--tirage", type=Path, help="lire les communiqués d'un lot d'essai, à la place d'une recherche à la SEC")
@@ -109,7 +114,41 @@ def _exiger_le_gel(a: argparse.Namespace) -> None:
         raise Alerte("le gel n'est pas respecté : --processeur est réservé aux essais")
 
 
+def _horloge() -> float:
+    return time.monotonic()
+
+
+def _lire_travail(a: argparse.Namespace) -> None:
+    """La part d'une machine. Chaque résultat est écrit aussitôt : une panne ne perd que ce qui n'est pas encore lu."""
+    depart, contact, c = _horloge(), os.environ.get("SEC_CONTACT", ""), _cadre()
+    lot = passage.Travail.depuis_json(a.travail.read_text(encoding="utf-8")).lots[a.machine]
+    conditions = modele.conditions(c.modele)
+    a.sortie.parent.mkdir(parents=True, exist_ok=True)
+    with (
+        open(a.sortie, "w", encoding="utf-8", buffering=1) as sortie,
+        modele.Serveur(modele.obtenir(c.modele, CACHE), reglages(), modele.programme(CACHE), modele_config(c.modele).get("reflexion")) as serveur,
+    ):
+        for rang, depot in enumerate(lot):
+            if _horloge() - depart > a.secondes_max:
+                print(f"{len(lot) - rang} communiqué(s) laissé(s) au prochain passage")
+                break
+            try:
+                x = lecture.lire_officiel(depot, extraction.texte(sec.recuperer(depot.url, contact)), serveur, c.modele, conditions)
+                sortie.write('{"lecture": ' + ligne_lecture(x) + "}\n")
+                print(f"{depot.ticker} : {x.secondes} s", flush=True)
+            except Panne:
+                raise
+            except Alerte as e:
+                r = Refus(depot.cik, depot.ticker, depot.accession, depot.depose_le, str(e), isinstance(e, lecture.Ecartee))
+                sortie.write('{"refus": ' + ligne_refus(r) + "}\n")
+                print(f"refus : {e}", flush=True)
+
+
 def _lire(a: argparse.Namespace) -> None:
+    if a.travail:
+        return _lire_travail(a)
+    if not (a.modele and a.cik):
+        raise Alerte("il faut --modele et --cik, ou --travail")
     if a.tirage is None and not (a.debut and a.fin):
         raise Alerte("il faut --debut et --fin, ou --tirage")
     if a.ordres is None:
