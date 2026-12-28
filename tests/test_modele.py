@@ -150,17 +150,17 @@ def test_copie_seule(tmp_path, source, monkeypatch):
     assert "releases/download/gel/m.gguf.00" in demandes[0]
 
 
-REFLEXION = {"arguments": {"reasoning_effort": "low"}, "debut": "<pense>", "arret": "<fin>", "suite": "<final>", "limite": 50}
+REFLEXION = {"arguments": {"reasoning_effort": "low"}, "arret": "<fin>", "suite": "<final>", "limite": 50}
 
 
 @pytest.mark.parametrize("scenario", ["normal", "pense trop"])
 def test_reflexion_avant_la_reponse(fichier, scenario):
-    """Le brouillon suit son format, puis il est fermé, même s'il est trop long. La réponse garde son format imposé.
+    """La réflexion est libre, puis fermée, même si elle est trop longue. La réponse garde son format imposé.
 
     La date du jour que certains modèles reçoivent est figée : sinon, la même question changerait chaque jour.
     """
     with modele.Serveur(fichier(scenario), reglages(), FAUX, REFLEXION) as s:
-        r = s.demander("question", "root ::= x", "root ::= brouillon")
+        r = s.demander("question", "root ::= x")
     assert r.pensee == "je pense" and len(r.probabilites) == 5
 
 
@@ -171,4 +171,4 @@ def test_sans_reflexion(fichier):
 
 @pytest.mark.parametrize("nom", ["gemma", "gptoss"])
 def test_reflexion_des_candidats(nom):
-    assert set(lecteur.modele_config(nom)["reflexion"]) == {"arguments", "debut", "arret", "suite", "limite"}
+    assert set(lecteur.modele_config(nom)["reflexion"]) == {"arguments", "arret", "suite", "limite"}

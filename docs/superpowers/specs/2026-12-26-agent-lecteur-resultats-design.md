@@ -133,7 +133,8 @@ Les communiqués d'essai viennent de la saison de novembre 2026. Ils servent à 
 - **gpt-oss-20b écarté** après la quatrième mise au point : corrélation de 0,70 avec les notes de référence, contre 0,87 pour Gemma.
 - **Brouillon imposé :** à la cinquième mise au point, la réflexion libre était coupée pour les 20 communiqués, avant d'avoir traité tous les critères, et environ 84 % des citations étaient pertinentes. Elle est remplacée par un brouillon court au format imposé : pour chaque critère, les chiffres, la note et le passage.
 - **La sixième mise au point est la dernière.** Si la pertinence ne dépasse pas nettement 90 %, Brice choisit entre lancer le lot 3 quand même et partir fin mai.
-- **Résultat de la sixième mise au point (27 décembre 2026) :** le brouillon est complet pour les 20 communiqués et la lecture descend à 30 minutes. Les deux ordres s'accordent mieux (0,97), mais environ 83 % seulement des citations sont pertinentes, et le classement recule à 0,79 (0,88 à la cinquième). Le lot 3 n'est pas lancé : la décision revient à Brice.
+- **Résultat de la sixième mise au point (27 décembre 2026) :** le brouillon est complet pour les 20 communiqués et la lecture descend à 30 minutes. Les deux ordres s'accordent mieux (0,97), mais environ 83 % seulement des citations sont pertinentes, et le classement recule à 0,79 (0,88 à la cinquième). Claude conseille de reporter à fin mai. **Brice choisit de lancer le lot 3 quand même (27 décembre).**
+- **Version envoyée au lot 3 : la cinquième**, sans aucune retouche. À pertinence égale, son classement (0,88) dépasse le seuil, pas celui de la sixième (0,79). Ce choix est écrit avant le tirage du lot 3.
 
 **Deux modèles essayés :** Qwen3.5-9B et Gemma 4 12B, tous deux sous licence Apache 2.0. On garde celui qui passe les trois essais avec la meilleure stabilité.
 

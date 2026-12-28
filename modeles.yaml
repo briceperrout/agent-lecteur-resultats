@@ -9,11 +9,11 @@ gemma:
   revision: 29d097773436b69ff9feafd636ab4cf873786537
   fichier: gemma-4-12b-it-qat-q4_0.gguf
   sha256: 93567e57a8fe10b23569b9d9ec38cd005deedf71e29477c421a4b83f418a538b
-  reflexion: {arguments: {enable_thinking: true}, debut: "<|channel>thought\n", arret: "<channel|>", suite: "", limite: 2500}
+  reflexion: {arguments: {enable_thinking: true}, arret: "<channel|>", suite: "", limite: 2500}
 gptoss:
   depot: unsloth/gpt-oss-20b-GGUF
   revision: d449b42d93e1c2c7bda5312f5c25c8fb91dfa9b4
   fichier: gpt-oss-20b-Q8_0.gguf
   sha256: bcd455d4034ec02f71a875b46cb17df44a97911d7258291973be4d21f98329f3
-  reflexion: {arguments: {reasoning_effort: low}, debut: "<|channel|>analysis<|message|>", arret: "<|end|>", suite: "<|start|>assistant<|channel|>final<|message|>", limite: 1500}
+  reflexion: {arguments: {reasoning_effort: low}, arret: "<|end|>", suite: "<|start|>assistant<|channel|>final<|message|>", limite: 1500}
 reglages: {temperature: 0, seed: 20270112, contexte: 20480, fils: 4, limite_texte: 10000, limite_reponse: 2500}

@@ -75,9 +75,3 @@ def grammaire(ordre: tuple[str, ...], texte: str) -> str:
         'c ::= [^"\\\\\\x00-\\x1F] | "\\\\" (["\\\\/bfnrt] | "u" [0-9a-fA-F]{4})',
         *_regles_de_citation(neutraliser(texte)),
     ]) + "\n"
-
-
-def grammaire_du_brouillon(ordre: tuple[str, ...]) -> str:
-    """Ce que le modèle écrit avant de répondre : pour chaque critère, les chiffres, la note et le passage. Trop court pour être coupé."""
-    blocs = " ".join(f'"[{nom}]\\nfacts: " faits "\\ngrade: " [1-5] " because " motif "\\npassage: " extrait "\\n"' for nom in ordre)
-    return "\n".join([f"root ::= {blocs}", "faits ::= [^\\n]{10,500}", "motif ::= [^\\n]{5,200}", "extrait ::= [^\\n]{5,250}"]) + "\n"
