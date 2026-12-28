@@ -226,7 +226,7 @@ def test_conditions_de_lecture(monkeypatch):
 
 def test_regles_conformes_a_la_spec():
     r = yaml.safe_load((RACINE / "gel/regles.yaml").read_text())
-    assert len(r["decisions"]) == 12 and str(r["decisions"][0]) == "2027-02-26"
+    assert len(r["decisions"]) == 12 and [str(r["decisions"][i]) for i in (0, -1)] == ["2027-05-28", "2030-02-28"]
     assert (r["portefeuille"]["nombre"], r["portefeuille"]["poids"], r["minimum_notees"], r["frais"]) == (10, 0.10, 300, 0.001)
     assert r["verdicts"]["lecture_utile"]["saisons_positives"] == 9 and r["temoins"]["tirages"]["a_battre"] == 900
     assert r["communiques"]["depuis"] == "veille_de_la_decision_precedente_exclue"

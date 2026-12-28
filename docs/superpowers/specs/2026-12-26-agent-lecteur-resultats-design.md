@@ -1,6 +1,6 @@
 # Agent lecteur de résultats : spec
 
-Rédigée le 26 décembre 2026. **Statut : validée par Brice le 26 décembre 2026.** Aucun code avant la validation du plan.
+Rédigée le 26 décembre 2026. **Statut : validée par Brice le 26 décembre 2026, puis corrigée le 28 décembre avec le plan 2 (calendrier, répétition, égalités, retards, alertes).** Aucun code avant la validation du plan.
 
 Repères : **[Brice]** = décidé par Brice. **[Proposé]** = choix de Claude, à corriger si besoin. Le reste vient du brief.
 
@@ -31,7 +31,7 @@ Le modèle peut connaître, par son entraînement, ce qu'une action a fait aprè
 | Document **[Brice]** | le communiqué de résultats seul | extraits ou totalité des rapports 10-Q et 10-K |
 | Entreprises **[Brice]** | tout le S&P 500 | 100 ou 200 tirées au sort |
 | Grille **[Brice]** | 5 critères à poids égal | ton, note globale |
-| Départ **[Brice]** | gel le 12 janvier 2027, première décision fin février | gel en avril, décision fin mai |
+| Départ **[Brice, 28 décembre 2026]** | gel le 9 avril 2027 au plus tard, première décision le 28 mai | gel le 12 janvier et décision fin février, abandonnés après l'échec du lot 3 |
 | Suivi **[Brice]** | le juge lit les positions | suivi séparé |
 | Verdict **[Brice]** | deux verdicts séparés | un seul verdict |
 
@@ -63,7 +63,7 @@ Chaque critère reçoit une note de -2 à +2. **[Brice]**
 - **Une citation par note :** au moins 5 mots, recopiés du communiqué. Seul « non dit » n'en demande pas.
 - **Ce que la grille ne mesure pas, volontairement :** la croissance des ventes, déjà mesurée par le témoin sans LLM, et le ton, presque toujours optimiste.
 - **Total :** somme des 5 notes, de -10 à +10.
-- **Égalités :** le total utilise la moyenne des notes possibles, pondérée par la probabilité que le modèle donne à chacune. Un modèle qui hésite entre +1 et +2 obtient par exemple 1,6. S'il reste une égalité, la plus grosse valeur en bourse passe devant, comme dans le juge. **[Proposé]**
+- **Égalités :** le total utilise la moyenne des notes possibles, pondérée par la probabilité que le modèle donne à chacune. Un modèle qui hésite entre +1 et +2 obtient par exemple 1,6. Les totaux sont arrondis au centième. S'il reste une égalité, la plus grosse valeur en bourse passe devant, comme dans le juge. **[Brice, 28 décembre 2026]**
 
 ## 6. De la lecture à la note
 
@@ -80,13 +80,13 @@ Le texte d'un communiqué est une donnée, jamais une consigne. Le modèle n'a a
 
 ## 7. Le portefeuille
 
-- **Décisions :** dernier jour de bourse de février, mai, août et novembre. Première : 26 février 2027. Douzième : fin novembre 2029.
+- **Décisions :** dernier jour de bourse de février, mai, août et novembre. Première : 28 mai 2027. Douzième : 28 février 2030. **[Brice, 28 décembre 2026]**
 - **Date limite :** communiqués déposés au plus tard la veille de ce jour. **[Proposé]**
 - **Exécution :** à la clôture du jour de décision, comme dans le juge. Le brief proposait la clôture suivante. L'information du jour même reste exclue dans les deux cas. **[Proposé]**
-- **Preuve de date :** les positions sont publiées sur GitHub avant cette clôture. Si elles arrivent plus tard, elles s'appliquent à la clôture suivante, avec une alerte. **[Proposé]**
+- **Preuve de date :** les positions sont publiées sur GitHub avant cette clôture. L'heure limite est 15 h 30, heure de New York. Si elles arrivent plus tard, elles s'appliquent à la clôture suivante, avec une alerte. Si rien n'est publié avant 15 h 30 le lendemain de bourse, la saison est « manquée » : les positions ne changent pas, et à la première décision le portefeuille reste en S&P 500. **[Brice, 28 décembre 2026]**
 - **Contenu :** les 10 meilleurs totaux, 10 % chacun, sans règle de maintien. **[Proposé]** pour le maintien.
 - **Trop peu de notes :** sous 300 entreprises notées, les anciennes positions sont conservées, avec une alerte. À la première décision, le portefeuille reste alors en S&P 500. **[Proposé]**
-- **Fichier de positions :** `date_decision, ticker, poids`. C'est le seul fichier utilisé pour calculer le portefeuille. Un second fichier publie toutes les notes de la saison, pour la mesure sur les 500.
+- **Fichier de positions :** `date_decision, ticker, poids`. La date est celle de la clôture où la position s'applique. Aucune ligne pour une décision : rien ne change. Le portefeuille en S&P 500 s'écrit `SP500`. C'est le seul fichier utilisé pour calculer le portefeuille. Un second fichier publie toutes les notes de la saison, pour la mesure sur les 500.
 
 ## 8. Les essais avant le gel
 
@@ -147,7 +147,11 @@ Les communiqués d'essai viennent de la saison de novembre 2026. Ils servent à 
 
 **Temps :** si un communiqué demande plus d'une heure en moyenne, on passe à 200 entreprises tirées au sort. **[Proposé]**
 
-**Si les essais échouent :** corrections possibles jusqu'au 22 janvier 2027. Ensuite, le départ passe à fin mai. **[Brice]**
+**Après l'échec du lot 3** **[Brice, 28 décembre 2026]**
+
+- **Lots 4 et 5 en mars 2027, deux au plus,** sur des communiqués de l'hiver jamais lus, avec les mêmes seuils. Le lot 5 n'a lieu que si le lot 4 échoue. Réessayer sans limite finirait par réussir par chance.
+- **Si les deux échouent :** gel le 9 juillet au plus tard et première décision le 31 août 2027. Toutes les dates avancent d'une saison.
+- **Répétition générale** du 11 janvier au 26 février 2027, sur 150 entreprises tirées au sort. Elle ne compte pas, et ces entreprises sont exclues des lots 4 et 5.
 
 ## 9. Les témoins
 
@@ -159,7 +163,7 @@ Frais : 0,10 % de chaque montant échangé, comme les autres stratégies d'actio
 
 ## 10. Les verdicts
 
-« Trop tôt » avant la fin de la 12e période, fin février 2030.
+« Trop tôt » avant la fin de la 12e période, le 31 mai 2030. **[Brice, 28 décembre 2026]**
 
 **La lecture est utile** si les deux conditions sont remplies **[Brice]** :
 
@@ -173,7 +177,7 @@ Frais : 0,10 % de chaque montant échangé, comme les autres stratégies d'actio
 
 ## 11. Lien avec le juge
 
-Le juge n'est pas modifié avant le gel. **[Brice]** L'ajout se fait en février 2027, sur une branche à part, fusionnée seulement avec l'accord de Brice.
+Le juge n'est pas modifié avant le gel. **[Brice]** L'ajout se fait au printemps 2027, sur une branche à part, fusionnée seulement avec l'accord de Brice.
 
 **Ce que le juge doit apprendre à faire :** lire une stratégie extérieure, avec sa propre date de départ, ses tirages dans sa propre liste, son témoin sans LLM et ses deux verdicts.
 
@@ -188,7 +192,7 @@ Le juge n'est pas modifié avant le gel. **[Brice]** L'ajout se fait en février
 
 **Approches examinées**
 
-- **A. Tâches GitHub programmées, retenue :** chaque nuit, les nouveaux communiqués sont répartis sur 20 machines au plus. Gratuit et sans Mac allumé.
+- **A. Tâches GitHub programmées, retenue :** chaque nuit, les nouveaux communiqués sont répartis sur 16 machines au plus, pour laisser de la place aux tâches du juge. Gratuit et sans Mac allumé.
 - **B. Reprendre `ai-hedge-fund` :** des agents qui discutent entre eux coûtent plus de temps et rendent les notes moins stables.
 - **C. Un script lancé sur le Mac :** 8 Go limitent la taille du modèle, et le Mac doit rester allumé.
 
@@ -209,6 +213,8 @@ Le juge n'est pas modifié avant le gel. **[Brice]** L'ajout se fait en février
 
 **Sécurité :** le dépôt est public. Le contact SEC est un secret GitHub, jamais écrit dans le code, le journal ou les messages d'erreur. Aucun autre secret n'est nécessaire.
 
+**Alerte grave :** un ticket s'ouvre dans le dépôt, et GitHub prévient Brice par mail. **[Brice, 28 décembre 2026]**
+
 ## 13. Résultat livré
 
 - **Dans le dépôt public :** les notes, les citations, les positions et les alertes de chaque saison.
@@ -220,22 +226,21 @@ Mention obligatoire : « Portefeuille fictif, pas un conseil d'investissement. �
 
 | Étape | Date | Réussie si |
 |---|---|---|
-| 1. Collecte | avant le 3 janvier 2027 | les 20 communiqués d'essai sont lus, avec leur heure de dépôt |
-| 2. Lecture et contrôle | avant le 3 janvier | une citation inventée exprès est refusée, et le temps par communiqué est mesuré |
-| 3. Essais | du 3 au 10 janvier | les trois seuils de la partie 8 sont atteints |
-| 4. Gel | 12 janvier, 22 au plus tard | toutes les empreintes sont enregistrées et publiées |
-| 5. Automatisation | avant mi-février | une nuit complète tourne seule, et relancer deux fois ne change rien |
-| 6. Branchement au juge | avant le 26 février | les 14 stratégies sont inchangées, et un fichier faux n'arrête rien |
-| 7. Première décision | 26 février 2027 | positions publiées avant la clôture |
+| 1 à 3. Collecte, lecture, essais | faits en décembre 2026 | lots 1 à 3 : aucun modèle retenu |
+| 4. Automatisation | avant le 10 janvier 2027 | relancer deux fois ne change rien |
+| 5. Répétition générale | 11 janvier au 26 février | 10 nuits de suite sans intervention, positions publiées avant 15 h 30 |
+| 6. Essai final | mars, lots 4 puis 5 | les quatre seuils de la partie 8 sont atteints |
+| 7. Gel | 9 avril au plus tard | toutes les empreintes sont enregistrées et publiées |
+| 8. Branchement au juge | avant le 28 mai | les 14 stratégies sont inchangées, et un fichier faux n'arrête rien |
+| 9. Première décision | 28 mai 2027 | positions publiées avant la clôture |
 
-**Ce que demande le départ rapide :** il n'y a pas de répétition générale. Un défaut de la grille découvert en février obligera à créer une nouvelle stratégie.
+Calendrier validé avec le plan 2. **[Brice, 28 décembre 2026]**
 
 ## 15. À fournir par Brice
 
 1. La création d'un dépôt GitHub **public** `agent-lecteur-resultats`, et l'accès pour la session qui construit.
 2. Le secret `SEC_CONTACT` dans ce dépôt.
-3. Entre le 3 et le 10 janvier : 10 communiqués notés à la main, soit 1 à 2 heures.
-4. Son accord pour le gel, puis pour la fusion dans le juge.
+3. Son accord pour la fusion dans `main`, pour le gel, puis pour la fusion dans le juge.
 
 ## 16. Pas encore vérifié
 
