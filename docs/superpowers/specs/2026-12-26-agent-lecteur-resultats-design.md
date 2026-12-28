@@ -136,6 +136,13 @@ Les communiqués d'essai viennent de la saison de novembre 2026. Ils servent à 
 - **Résultat de la sixième mise au point (27 décembre 2026) :** le brouillon est complet pour les 20 communiqués et la lecture descend à 30 minutes. Les deux ordres s'accordent mieux (0,97), mais environ 83 % seulement des citations sont pertinentes, et le classement recule à 0,79 (0,88 à la cinquième). Claude conseille de reporter à fin mai. **Brice choisit de lancer le lot 3 quand même (27 décembre).**
 - **Version envoyée au lot 3 : la cinquième**, sans aucune retouche. À pertinence égale, son classement (0,88) dépasse le seuil, pas celui de la sixième (0,79). Ce choix est écrit avant le tirage du lot 3.
 
+**Résultat du lot 3 (28 décembre 2026) : Gemma n'est pas retenu, le départ passe à fin mai 2027.** Citations exactes 99,8 %, stabilité 0,96, classement 0,96 (0,84 à 0,95 avec les autres ordres), mais 84 % de citations pertinentes pour 90 % demandés.
+
+- 8 citations sur 50 ne justifient pas leur note : deux en-têtes de tableau sans chiffre (Federal Realty, EQT), trois lignes qui ne montrent pas la bonne comparaison (neuf mois pour Fortinet, une seule branche pour Keysight, trois trimestres de 2026 pour Pentair), un bénéfice en dollars cité pour une marge (EQT), et deux « NON DIT » faux (demande chez Dow, restructuration chez Pentair).
+- Deux de ces jugements sont discutables (prévisions d'EQT, bénéfice de Pentair). En les acceptant, on arrive à 88 % : le résultat ne change pas.
+- **Limite :** Claude a donné à la fois les notes de référence et le jugement de pertinence. Aucune personne n'a vérifié ce jugement.
+- Les seuils ne changent pas après coup, et il n'y a pas de lot 4 cette saison.
+
 **Deux modèles essayés :** Qwen3.5-9B et Gemma 4 12B, tous deux sous licence Apache 2.0. On garde celui qui passe les trois essais avec la meilleure stabilité.
 
 **Temps :** si un communiqué demande plus d'une heure en moyenne, on passe à 200 entreprises tirées au sort. **[Proposé]**
