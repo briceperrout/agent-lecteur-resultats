@@ -15,16 +15,18 @@ from pathlib import Path
 
 import yaml
 
-from lecteur import Alerte, extraction
+from lecteur import Alerte, decision, extraction, registre
+from lecteur.cadre import cadre, saisons
 from lecteur.essais import feuille_notee, lire_tirage, mesurer_lot
 from lecteur.lecture import Lecture, rejouer
 from lecteur.modele import conditions
-from lecteur.sec import dernier_communique, recuperer
+from lecteur.sec import NEW_YORK, dernier_communique, recuperer
 
 SPEC = "docs/superpowers/specs/2026-12-26-agent-lecteur-resultats-design.md"
 REGLES = ("gel/regles.yaml", "gel/entreprises.csv", "gel/modele.yaml", "llama.yaml", "contraintes.txt", SPEC)
 DOSSIER_REGLES = "consigne"
 CODE = tuple(f"lecteur/{n}.py" for n in ("__init__", "sec", "extraction", "consigne", "controle", "modele", "lecture"))
+CODE_DECISION = tuple(f"lecteur/{n}.py" for n in ("cadre", "registre", "passage", "decision"))  # ne change aucune note : pas de nouveau lot à refaire
 PARLE_AU_MODELE = {f"lecteur/{n}.py" for n in ("__init__", "modele", "lecture")}  # refaire les notes sans le modèle n'y suffit pas
 REGISTRE, REPARATIONS = "gel/empreintes.json", "gel/reparations.jsonl"
 ENTREPRISES_MINIMUM = 200
@@ -125,21 +127,23 @@ def composer_liste(constituants: str, tailles: dict[int | str, float]) -> tuple[
 
 
 def geler(racine: Path, modele: str) -> None:
-    registre = racine / REGISTRE
-    if registre.exists():
+    fichier = racine / REGISTRE
+    if fichier.exists():
         raise Alerte(f"{REGISTRE} existe déjà : un gel ne se remplace pas")
     lot = _verifier_essai(racine, modele)
     _verifier_liste(racine)
+    gele_le, regles = _maintenant(), yaml.safe_load((racine / "gel/regles.yaml").read_text(encoding="utf-8"))
+    saisons(regles["decisions"], regles["lendemains"], datetime.fromisoformat(gele_le).astimezone(NEW_YORK).date())
     modeles = yaml.safe_load((racine / "modeles.yaml").read_text(encoding="utf-8"))
     config = {"nom": modele, **modeles[modele], "reglages": modeles["reglages"]}
     (racine / "gel/modele.yaml").write_text(yaml.safe_dump(config, allow_unicode=True, sort_keys=False), encoding="utf-8")
     contenu = {
-        "gele_le": _maintenant(), "modele": modele, "lot": lot,
+        "gele_le": gele_le, "modele": modele, "lot": lot,
         "regles": {f: _empreinte(racine / f) for f in sorted(_regles(racine))},
-        "code": {f: _empreinte(racine / f) for f in CODE},
+        "code": {f: _empreinte(racine / f) for f in CODE + CODE_DECISION},
         "essai": {f: _empreinte(racine / f) for f in _pieces(racine, lot, modele)},
     }
-    registre.write_text(json.dumps(contenu, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    fichier.write_text(json.dumps(contenu, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
 
 
 def _registre(racine: Path) -> dict:
@@ -209,22 +213,45 @@ def _comparer_les_relectures(archivees: list[Lecture], fichier: Path | None) -> 
             raise _refus("autre réponse ou autres réglages", x.communique.ticker)
 
 
+def _recalculer_les_decisions(racine: Path) -> int:
+    """Refaire chaque décision publiée depuis les lectures archivées. Les places boursières sont celles constatées ce jour-là."""
+    c = cadre(racine)
+    faites, publiees = registre.decisions(c), registre.lignes(c.dossier / "positions.csv")[1:]
+    refaites = []
+    for s in c.saisons:
+        if (d := faites.get(s.decision)) is None:
+            continue
+        execution = d["execution"] and date.fromisoformat(d["execution"])
+        r = decision.composer(c, s, execution, lambda x: x.communique.ticker not in d["sorties"])
+        if r["notes"] != (registre.dossier_de(c, s) / "notes.csv").read_text(encoding="utf-8"):
+            raise _refus("notes différentes", f"la décision du {s.decision}")
+        if any(r[k] != d[k] for k in ("etat", "notees", "ecartees", "sorties")):
+            raise _refus("résultat différent", f"la décision du {s.decision}")
+        refaites += r["positions"]
+    if refaites != publiees:
+        raise _refus("positions différentes", "une décision publiée")
+    return len(faites)
+
+
 def reparer(
     racine: Path, fichiers: list[str], motif: str, contact: str, relectures: Path | None = None,
     telecharger: Callable = recuperer, chercher: Callable = dernier_communique,
 ) -> None:
     """Accepter un changement de code qui ne change aucune note. À lancer avec le code déjà modifié."""
-    if interdits := sorted(set(fichiers) - set(CODE)):
+    if interdits := sorted(set(fichiers) - set(CODE + CODE_DECISION)):
         raise Alerte(f"règle gelée, un changement crée une nouvelle stratégie : {', '.join(interdits)}")
-    registre, attendu = _registre(racine), _code_attendu(racine)
+    gele, attendu = _registre(racine), _code_attendu(racine)
     autres = [e for e in verifier(racine) if not any(e.endswith(f" : {f}") for f in fichiers)]
     if autres:
         raise Alerte(f"d'autres écarts restent à expliquer : {', '.join(autres)}")
-    lectures = _lectures(racine / f"essais/lot-{registre['lot']}/lectures-{registre['modele']}.jsonl")
-    if PARLE_AU_MODELE & set(fichiers):
-        _comparer_les_relectures(lectures, relectures)
-    _rejouer_le_lot(racine, lectures, contact, telecharger, chercher)
-    ligne = {"date": _maintenant(), "motif": motif, "lectures_rejouees": len(lectures),
+    lectures = []
+    if set(CODE) & set(fichiers):
+        lectures = _lectures(racine / f"essais/lot-{gele['lot']}/lectures-{gele['modele']}.jsonl")
+        if PARLE_AU_MODELE & set(fichiers):
+            _comparer_les_relectures(lectures, relectures)
+        _rejouer_le_lot(racine, lectures, contact, telecharger, chercher)
+    decisions = _recalculer_les_decisions(racine)
+    ligne = {"date": _maintenant(), "motif": motif, "lectures_rejouees": len(lectures), "decisions_recalculees": decisions,
              "fichiers": {f: {"avant": attendu[f], "apres": _empreinte(racine / f)} for f in fichiers}}
     with open(racine / REPARATIONS, "a", encoding="utf-8") as f:
         f.write(json.dumps(ligne, ensure_ascii=False) + "\n")

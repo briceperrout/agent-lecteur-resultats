@@ -32,7 +32,8 @@ def modele_de_projet(tmp_path_factory):
 
 
 @pytest.fixture
-def projet(modele_de_projet, tmp_path):
+def projet(modele_de_projet, tmp_path, monkeypatch):
+    monkeypatch.setattr(gel, "_maintenant", lambda: "2027-04-09T16:00:00+00:00")
     shutil.copytree(modele_de_projet, tmp_path / "p")
     return tmp_path / "p"
 
@@ -234,3 +235,83 @@ def test_regles_conformes_a_la_spec():
 
 def test_le_depot_respecte_son_gel():
     assert gel.verifier(RACINE) == []
+
+
+def decider(projet, n=300, sortie=None):
+    """Une première décision officielle, avec ses lectures archivées."""
+    from lecteur.cadre import cadre
+    from lecteur.decision import decider as publier
+    from lecteur.registre import ajouter, dossier_de, ligne_lecture
+    from tests.saison import CONTACT, lue, ny
+    c = cadre(projet)
+    s = c.saisons[0]
+    ajouter(dossier_de(c, s) / "lectures.jsonl", [ligne_lecture(lue(i, "2027-05-20", 9 - i / 100)) for i in range(1, n + 1)], CONTACT)
+    return publier(c, ny(2027, 5, 28, 11), CONTACT, lambda cik, contact: cik != sortie)
+
+
+@pytest.fixture
+def gele(projet):
+    f = projet / "gel/entreprises.csv"
+    f.write_text("cik,ticker,nom,rang_taille\n" + "".join(f"{i},T{i},N,{i}\n" for i in range(1, 351)))
+    gel.geler(projet, "gemma")
+    return projet
+
+
+@pytest.mark.parametrize("fichier", ["lecteur/cadre.py", "lecteur/registre.py", "lecteur/passage.py", "lecteur/decision.py"])
+def test_le_code_de_decision_est_gele(gele, fichier):
+    changer(gele / fichier)
+    assert gel.verifier(gele) == [f"code modifié sans réparation : {fichier}"]
+
+
+def test_le_code_de_decision_peut_changer_avant_le_gel_sans_nouveau_lot(projet):
+    changer(projet / "lecteur/decision.py")
+    gel.geler(projet, "gemma")
+    assert gel.verifier(projet) == []
+
+
+def interdit(*_):
+    raise AssertionError("la SEC n'a pas à être appelée")
+
+
+def test_reparer_la_decision_recalcule_les_positions_publiees(gele):
+    assert decider(gele, sortie=3)["sorties"] == ["T3"]
+    changer(gele / "lecteur/decision.py")
+    reparer(gele, ["lecteur/decision.py"], interdit, interdit)
+    ligne = json.loads((gele / "gel/reparations.jsonl").read_text())
+    assert gel.verifier(gele) == [] and (ligne["lectures_rejouees"], ligne["decisions_recalculees"]) == (0, 1)
+
+
+@pytest.mark.parametrize("fichier, ancien, nouveau, motif", [
+    ("positions.csv", "T2,0.10", "T12,0.10", "positions"),
+    ("saisons/2027-05-28/notes.csv", "8.98", "8.97", "notes"),
+])
+def test_reparation_refusee_si_une_decision_change(gele, fichier, ancien, nouveau, motif):
+    decider(gele)
+    f = gele / "resultats" / fichier
+    assert ancien in f.read_text()
+    f.write_text(f.read_text().replace(ancien, nouveau, 1))
+    changer(gele / "lecteur/registre.py")
+    with pytest.raises(Alerte, match=f"{motif}.*nouvelle stratégie"):
+        reparer(gele, ["lecteur/registre.py"], interdit, interdit)
+
+
+def test_reparation_refusee_si_le_classement_change(gele, monkeypatch):
+    decider(gele)
+    monkeypatch.setattr(gel.decision, "classer", lambda notees, rangs: sorted(notees.values(), key=lambda x: x.total))
+    changer(gele / "lecteur/decision.py")
+    with pytest.raises(Alerte, match="nouvelle stratégie"):
+        reparer(gele, ["lecteur/decision.py"], interdit, interdit)
+
+
+def test_gel_refuse_apres_la_premiere_decision(projet, monkeypatch):
+    monkeypatch.setattr(gel, "_maintenant", lambda: "2027-05-28T12:00:00+00:00")
+    with pytest.raises(Alerte, match="après le départ"):
+        gel.geler(projet, "gemma")
+    assert not (projet / "gel/empreintes.json").exists()
+
+
+def test_gel_refuse_douze_decisions_sans_lendemain(projet):
+    f = projet / "gel/regles.yaml"
+    f.write_text(f.read_text().replace("2029-12-03, 2030-03-01]", "2029-12-03]"))
+    with pytest.raises(Alerte, match="lendemain"):
+        gel.geler(projet, "gemma")

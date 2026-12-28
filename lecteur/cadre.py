@@ -33,7 +33,7 @@ class Cadre:
     heure_limite: time
 
 
-def _saisons(decisions: list[date], lendemains: list[date], depuis: date) -> tuple[Saison, ...]:
+def saisons(decisions: list[date], lendemains: list[date], depuis: date) -> tuple[Saison, ...]:
     if len(decisions) != len(lendemains) or any(l <= d for d, l in zip(decisions, lendemains)):
         raise Alerte("règles : chaque décision doit avoir un lendemain de bourse, placé après elle")
     if [depuis, *decisions] != sorted({depuis, *decisions}):
@@ -56,7 +56,7 @@ def cadre(racine: Path) -> Cadre | None:
         depuis, modele = r["depuis"], r["modele"]
     return Cadre(
         officiel=officiel, dossier=racine / ("resultats" if officiel else "repetition"), liste=fichier.parent / "entreprises.csv", modele=modele,
-        saisons=_saisons(r["decisions"], r["lendemains"], depuis), nombre=r["portefeuille"]["nombre"], minimum=r["minimum_notees"],
+        saisons=saisons(r["decisions"], r["lendemains"], depuis), nombre=r["portefeuille"]["nombre"], minimum=r["minimum_notees"],
         heure_limite=time.fromisoformat(r["decision_manquee"]["heure_limite"]),
     )
 
