@@ -1,6 +1,7 @@
 """Commandes : python -m lecteur <commande>."""
 
 import argparse
+import csv
 import json
 import os
 import subprocess
@@ -44,6 +45,7 @@ def _analyseur() -> argparse.ArgumentParser:
     ti.add_argument("--lot", type=int, required=True)
     tr = commandes.add_parser("tirer-reglage", help="reprendre les communiqués déjà vus et déjà notés, pour une mise au point")
     _periode(tr)
+    commandes.add_parser("tirer-repetition", help="tirer au sort les entreprises de la répétition générale")
     me = commandes.add_parser("mesurer", help="mesurer un lot d'essai et choisir le modèle")
     me.add_argument("--lot", type=int, required=True)
     ls = commandes.add_parser("liste", help="composer la liste d'entreprises à geler")
@@ -236,6 +238,19 @@ def _tirer_reglage(a: argparse.Namespace) -> None:
     print(json.dumps([x.communique.cik for x in lot]))
 
 
+def _tirer_repetition(a: argparse.Namespace) -> None:
+    fichier = RACINE / "repetition/entreprises.csv"
+    if fichier.exists():
+        raise Alerte("la répétition est déjà tirée")
+    tirees = essais.tirer_repetition(sec.entreprises(LISTE_ESSAI), essais.deja_vus(RACINE))
+    fichier.parent.mkdir(exist_ok=True)
+    with open(fichier, "w", encoding="utf-8", newline="") as f:
+        w = csv.writer(f, lineterminator="\n")
+        w.writerow(["cik", "ticker", "nom", "rang_taille"])
+        w.writerows([e.cik, e.ticker, e.nom, rang] for rang, e in enumerate(tirees, 1))
+    print(f"{len(tirees)} entreprises tirées")
+
+
 def _enregistre(fichier: Path) -> bool:
     """Vrai si le fichier est dans un commit et n'a pas changé depuis."""
     def git(*arguments: str) -> str:
@@ -272,7 +287,7 @@ def _fichiers(a: argparse.Namespace) -> None:
 
 
 COMMANDES = {
-    "reconnaissance": _reconnaissance, "lire": _lire, "tirer": _tirer, "tirer-reglage": _tirer_reglage, "mesurer": _mesurer, "liste": _liste, "verifier": _verifier, "fichiers": _fichiers,
+    "reconnaissance": _reconnaissance, "lire": _lire, "tirer": _tirer, "tirer-reglage": _tirer_reglage, "tirer-repetition": _tirer_repetition, "mesurer": _mesurer, "liste": _liste, "verifier": _verifier, "fichiers": _fichiers,
     "passage": _passage, "enregistrer": _enregistrer, "decider": _decider, "ajout-seul": _ajout_seul,
     "geler": lambda a: gel.geler(RACINE, a.modele),
     "reparer": lambda a: gel.reparer(RACINE, a.fichiers, a.motif, os.environ.get("SEC_CONTACT", ""), a.relectures),

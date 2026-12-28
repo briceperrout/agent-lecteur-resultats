@@ -8,6 +8,7 @@ Portefeuille fictif, pas un conseil d'investissement.
 
 - [Spec](docs/superpowers/specs/2026-12-26-agent-lecteur-resultats-design.md)
 - [Plan 1, jusqu'au gel](docs/superpowers/plans/2026-12-26-agent-lecteur-plan-1-jusqu-au-gel.md)
+- [Plan 2, chaque nuit puis la décision](docs/superpowers/plans/2026-12-28-agent-lecteur-plan-2-chaque-nuit.md)
 
 ## Premières mesures (26 décembre 2026)
 
@@ -24,6 +25,20 @@ Portefeuille fictif, pas un conseil d'investissement.
 4. Si un modèle est retenu : `liste`, puis `geler`, puis la branche `lancer/gel` pour garder une copie du modèle.
 
 Une fois les règles gelées, `python -m lecteur verifier` signale tout changement, et une lecture officielle refuse de tourner. Corriger le code demande `reparer`, qui refait les cent lectures d'essai et refuse si une note change.
+
+## Passage de nuit
+
+`.github/workflows/nuit.yml` cherche les nouveaux communiqués, les lit sur 16 machines au plus, puis archive les notes. Les jours de décision, il publie aussi les positions. Tant que les règles ne sont pas gelées, il ne fait que la répétition générale, dans `repetition/`. Ensuite, il écrit dans `resultats/`.
+
+| Fichier | Contenu |
+|---|---|
+| `positions.csv` | `date_decision,ticker,poids`. Aucune ligne pour une décision : rien ne change. `SP500` : portefeuille en indice |
+| `decisions.jsonl` | une ligne par décision : heure de publication, état, nombre d'entreprises notées |
+| `journal.jsonl` | une ligne par passage |
+| `saisons/<décision>/notes.csv` | toutes les entreprises notées, classées |
+| `saisons/<décision>/lectures.jsonl`, `refus.jsonl` | chaque lecture avec ses citations, chaque refus avec son motif |
+
+Une ligne publiée ne change jamais : chaque passage le vérifie. Un problème grave ouvre un ticket. Tout est sans effet si on relance un passage, sauf une ligne de plus dans le journal.
 
 ## Tests
 

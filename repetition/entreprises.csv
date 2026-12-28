@@ -1,0 +1,151 @@
+cik,ticker,nom,rang_taille
+202058,LHX,L3Harris,1
+49196,HBAN,Huntington Bancshares,2
+721371,CAH,Cardinal Health,3
+899051,ALL,Allstate,4
+1283699,TMUS,T-Mobile US,5
+1957132,SN,SharkNinja,6
+715957,D,Dominion Energy,7
+80424,PG,Procter & Gamble,8
+1051470,CCI,Crown Castle,9
+1781335,OTIS,Otis Worldwide,10
+96021,SYY,Sysco,11
+72331,NDSN,Nordson Corporation,12
+36104,USB,U.S. Bancorp,13
+87347,SLB,Schlumberger,14
+898293,JBL,Jabil,15
+63754,MKC,McCormick & Company,16
+936340,DTE,DTE Energy,17
+48465,HRL,Hormel Foods,18
+109198,TJX,TJX Companies,19
+64803,CVS,CVS Health,20
+1321655,PLTR,Palantir Technologies,21
+277948,CSX,CSX Corporation,22
+1800,ABT,Abbott Laboratories,23
+1613103,MDT,Medtronic,24
+4281,HWM,Howmet Aerospace,25
+884887,RCL,Royal Caribbean Group,26
+1506307,KMI,Kinder Morgan,27
+860730,HCA,HCA Healthcare,28
+2082247,FDXF,FedEx Freight,29
+93410,CVX,Chevron Corporation,30
+1996810,GEV,GE Vernova,31
+89800,SHW,Sherwin-Williams,32
+31791,RVTY,Revvity,33
+1136869,ZBH,Zimmer Biomet,34
+1300514,LVS,Las Vegas Sands,35
+936395,CIEN,Ciena,36
+1059556,MCO,Moody's Corporation,37
+885725,BSX,Boston Scientific,38
+1690820,CVNA,Carvana,39
+1156039,ELV,Elevance Health,40
+1326801,META,Meta Platforms,41
+1090012,DVN,Devon Energy,42
+1281761,RF,Regions Financial Corporation,43
+76334,PH,Parker Hannifin,44
+1792044,VTRS,Viatris,45
+732717,T,AT&T,46
+91576,KEY,KeyCorp,47
+1075531,BKNG,Booking Holdings,48
+1031296,FE,FirstEnergy,49
+1120193,NDAQ,"Nasdaq, Inc.",50
+200406,JNJ,Johnson & Johnson,51
+1692819,VST,Vistra Corp.,52
+1415404,ECHO,EchoStar,53
+1014473,VRSN,Verisign,54
+820318,COHR,Coherent Corp.,55
+1512673,XYZ,"Block, Inc.",56
+1466258,TT,Trane Technologies,57
+1175454,CPAY,Corpay,58
+62709,MRSH,Marsh McLennan,59
+875045,BIIB,Biogen,60
+106535,WY,Weyerhaeuser,61
+874716,IDXX,Idexx Laboratories,62
+52988,J,Jacobs Solutions,63
+97476,TXN,Texas Instruments,64
+720005,RJF,Raymond James Financial,65
+1609711,GDDY,GoDaddy,66
+936468,LMT,Lockheed Martin,67
+101829,RTX,RTX Corporation,68
+1868275,CEG,Constellation Energy,69
+1524472,XYL,Xylem Inc.,70
+1289490,EXR,Extra Space Storage,71
+6281,ADI,Analog Devices,72
+1047862,ED,Consolidated Edison,73
+2005951,SW,Smurfit Westrock,74
+723254,CTAS,Cintas,75
+789019,MSFT,Microsoft,76
+728535,JBHT,J.B. Hunt,77
+877212,ZBRA,Zebra Technologies,78
+702165,NSC,Norfolk Southern,79
+1140536,WTW,Willis Towers Watson,80
+5272,AIG,American International Group,81
+920522,ESS,Essex Property Trust,82
+896159,CB,Chubb Limited,83
+815556,FAST,Fastenal,84
+1048911,FDX,FedEx,85
+1137774,PRU,Prudential Financial,86
+1666700,DD,DuPont,87
+14693,BF.B,Brown–Forman,88
+354190,AJG,Arthur J. Gallagher & Co.,89
+1138118,CBRE,CBRE Group,90
+4962,AXP,American Express,91
+849399,GEN,Gen Digital,92
+882184,DHI,D. R. Horton,93
+354950,HD,Home Depot (The),94
+1539838,FANG,Diamondback Energy,95
+1973266,TKO,TKO Group Holdings,96
+1164727,NEM,Newmont,97
+1070750,HST,Host Hotels & Resorts,98
+797468,OXY,Occidental Petroleum,99
+1374310,CBOE,Cboe Global Markets,100
+29989,OMC,Omnicom Group,101
+1327567,PANW,Palo Alto Networks,102
+19617,JPM,JPMorgan Chase,103
+1783879,HOOD,Robinhood Markets,104
+1069183,AXON,Axon Enterprise,105
+731802,ATO,Atmos Energy,106
+1996862,BG,Bunge Global,107
+1137789,STX,Seagate Technology,108
+1039684,OKE,Oneok,109
+1633917,PYPL,PayPal,110
+1113169,TROW,T. Rowe Price,111
+1130310,CNP,CenterPoint Energy,112
+1674101,VRT,Vertiv,113
+47111,HSY,Hershey Company (The),114
+1513761,NCLH,Norwegian Cruise Line Holdings,115
+1375365,SMCI,Supermicro,116
+27419,TGT,Target Corporation,117
+882095,GILD,Gilead Sciences,118
+1705696,VICI,Vici Properties,119
+313616,DHR,Danaher Corporation,120
+1013237,FDS,FactSet,121
+864749,TRMB,Trimble Inc.,122
+1110803,ILMN,"Illumina, Inc.",123
+60086,L,Loews Corporation,124
+35527,FITB,Fifth Third Bancorp,125
+10795,BDX,Becton Dickinson,126
+916076,MLM,Martin Marietta Materials,127
+1664703,BE,Bloom Energy,128
+1111711,NI,NiSource,129
+1063761,SPG,Simon Property Group,130
+1559720,ABNB,Airbnb,131
+764478,BBY,Best Buy,132
+55785,KMB,Kimberly-Clark,133
+1335258,LYV,Live Nation Entertainment,134
+26172,CMI,Cummins,135
+745732,ROST,Ross Stores,136
+1805284,RKT,Rocket Companies,137
+1336920,LDOS,Leidos,138
+832101,IEX,IDEX Corporation,139
+79879,PPG,PPG Industries,140
+898173,ORLY,O'Reilly Automotive,141
+4127,SWKS,Skyworks Solutions,142
+1069202,LII,Lennox International,143
+866787,AZO,AutoZone,144
+10456,BAX,Baxter International,145
+8670,ADP,Automatic Data Processing,146
+1397187,LULU,Lululemon Athletica,147
+12927,BA,Boeing,148
+749251,IT,Gartner,149
+100493,TSN,Tyson Foods,150

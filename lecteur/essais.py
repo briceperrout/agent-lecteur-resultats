@@ -21,12 +21,13 @@ from lecteur.consigne import CRITERES, NON_DIT, ORDRES
 from lecteur.extraction import empreinte
 from lecteur.extraction import texte as extraire
 from lecteur.lecture import Lecture
-from lecteur.sec import NEW_YORK, Communique, Entreprise, dernier_communique, recuperer
+from lecteur.sec import NEW_YORK, Communique, Entreprise, dernier_communique, entreprises, recuperer
 
 COMMUNIQUES = 20
 NOTES_DE_BRICE = 10
 SEUILS = {"citations": 0.95, "stabilite": 0.8, "classement": 0.8, "pertinence": 0.9}
 GRAINE = 20261226
+REPETITION, GRAINE_REPETITION = 150, 20270111
 RESERVE = 20  # remplaçantes possibles dans un lot
 VUS_AVANT = {320193, 18230}  # Apple et Caterpillar, lues pendant la mise au point
 
@@ -45,6 +46,12 @@ def tirer(ciks: list[int], lot: int, deja: set[int], nombre: int = COMMUNIQUES) 
         raise Alerte(f"pas assez d'entreprises pour le lot {lot}")
     random.Random(GRAINE + lot).shuffle(restants)
     return restants[:nombre]
+
+
+def tirer_repetition(liste: list[Entreprise], deja: set[int]) -> list[Entreprise]:
+    """Entreprises de la répétition générale. Elles ne serviront plus à un essai."""
+    restantes = sorted((e for e in liste if e.cik not in deja), key=lambda e: e.cik)
+    return random.Random(GRAINE_REPETITION).sample(restantes, REPETITION)
 
 
 def taux_citations(lectures: list[Lecture]) -> float:
@@ -172,7 +179,9 @@ def deja_vus(racine: Path, avant_le_lot: int | None = None) -> set[int]:
         if manquants := set(range(1, avant_le_lot)) - fichiers.keys():
             raise Alerte(f"le tirage du lot {min(manquants)} manque : sans lui, une entreprise déjà lue pourrait revenir")
         fichiers = {n: f for n, f in fichiers.items() if n < avant_le_lot}
-    return VUS_AVANT.union(*({x.communique.cik for x in lire_tirage(f)} for f in fichiers.values()))
+    repetition = racine / "repetition/entreprises.csv"
+    vus = VUS_AVANT | ({e.cik for e in entreprises(repetition)} if repetition.exists() else set())
+    return vus.union(*({x.communique.cik for x in lire_tirage(f)} for f in fichiers.values()))
 
 
 def feuille(tires: list[Tire]) -> str:

@@ -59,3 +59,29 @@ def test_reglage_relit_seulement_les_communiques_deja_notes(tmp_path):
     essais.ecrire_tirage(tmp_path / "essais/lot-3/tirage.csv", lots[1])  # pas encore noté
     r = essais.composer_reglage(tmp_path, None, None, "a@b", chercher, lambda u, c: HTML)
     assert [x.communique.cik for x in r] == list(dict.fromkeys(x.communique.cik for n in (1, 2) for x in lots[n][:10]))
+
+
+def test_repetition_reproductible_et_sans_entreprise_deja_vue():
+    liste = [Entreprise(i, f"T{i}", f"N{i}") for i in range(1, 501)]
+    deja = set(range(1, 63))
+    a = essais.tirer_repetition(liste, deja)
+    assert a == essais.tirer_repetition(liste[::-1], deja) and len(a) == len(set(a)) == 150 and not {e.cik for e in a} & deja
+
+
+def test_la_repetition_est_exclue_des_lots_suivants(tmp_path):
+    assert essais.deja_vus(tmp_path) == essais.VUS_AVANT
+    (tmp_path / "repetition").mkdir()
+    (tmp_path / "repetition/entreprises.csv").write_text("cik,ticker,nom,rang_taille\n77,A,N,1\n88,B,N,2\n")
+    assert essais.deja_vus(tmp_path, avant_le_lot=1) == essais.VUS_AVANT | {77, 88}
+
+
+def test_le_fichier_de_repetition_est_bien_celui_du_tirage():
+    import yaml
+    from lecteur import RACINE
+    from lecteur.sec import entreprises
+    lots = set().union(*({x.communique.cik for x in essais.lire_tirage(RACINE / f"essais/lot-{n}/tirage.csv")} for n in (1, 2, 3)))
+    attendu = essais.tirer_repetition(entreprises(RACINE / "donnees/entreprises_essai.csv"), lots | essais.VUS_AVANT)
+    assert entreprises(RACINE / "repetition/entreprises.csv") == attendu
+    r = yaml.safe_load((RACINE / "repetition/regles.yaml").read_text())
+    assert [str(r["decisions"][0]), str(r["lendemains"][0]), str(r["depuis"])] == ["2027-02-26", "2027-03-01", "2027-01-10"]
+    assert (r["portefeuille"]["nombre"], r["minimum_notees"], r["modele"]) == (10, 90, "gemma")
