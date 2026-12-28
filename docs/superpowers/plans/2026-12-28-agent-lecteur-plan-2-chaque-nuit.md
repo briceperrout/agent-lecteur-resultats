@@ -2,7 +2,7 @@
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-**Statut : à valider par Brice. Aucun code avant.**
+**Statut : validé par Brice le 28 décembre 2026, avec les six propositions.**
 
 **Goal:** chaque nuit, lire seul les nouveaux communiqués du S&P 500, archiver les notes, puis publier les 10 positions avant la clôture des 12 jours de décision.
 
