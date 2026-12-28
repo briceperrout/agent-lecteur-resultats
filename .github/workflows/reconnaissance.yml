@@ -1,6 +1,5 @@
 name: reconnaissance
 on:
-  workflow_dispatch:
   push:
     branches: ["lancer/reconnaissance"]
 permissions:
@@ -15,18 +14,27 @@ jobs:
         with:
           python-version: "3.12"
       - run: pip install -q -e . -c contraintes.txt
-      - run: python -m lecteur reconnaissance --debut 2026-08-30 --fin 2026-11-29 --textes
-        env:
-          SEC_CONTACT: ${{ secrets.SEC_CONTACT }}
-      - name: un en-tête réel, pour les tests
-        run: |
+      - run: |
           python - <<'FIN'
-          import datetime, os
-          from lecteur import sec
+          import datetime, json, os, time
+          from pathlib import Path
+          from lecteur import sec, Alerte
           contact = os.environ["SEC_CONTACT"]
-          c = sec.dernier_communique(320193, "AAPL", datetime.date(2026, 8, 30), datetime.date(2026, 11, 29), contact)
-          print(c)
-          print(sec.recuperer(f"{c.url.rsplit('/', 1)[0]}/{c.accession}-index-headers.html", contact).decode())
+          for cik in (1418091, 1353283, 1393612, 4447, 1013462, 320193):
+              try:
+                  s = json.loads(sec.recuperer(f"https://data.sec.gov/submissions/CIK{cik:010d}.json", contact))
+                  r = s["filings"]["recent"]
+                  print("RETIRE", cik, s["name"], s["tickers"], s["exchanges"], list(zip(r["form"], r["filingDate"]))[:4], [(f, d) for f, d in zip(r["form"], r["filingDate"]) if f.startswith(("25", "15-"))][:4])
+              except Alerte as e:
+                  print("RETIRE", cik, e)
+          t0 = time.time()
+          for e in sec.entreprises(Path("donnees/entreprises_essai.csv")):
+              try:
+                  c = sec.dernier_communique(e.cik, e.ticker, datetime.date(2026, 8, 30), datetime.date(2026, 11, 29), contact)
+                  print("DEPOT", e.ticker, c.depose_le.isoformat())
+              except Alerte as x:
+                  print("ALERTE", x)
+          print("DUREE", round(time.time() - t0))
           FIN
         env:
           SEC_CONTACT: ${{ secrets.SEC_CONTACT }}
