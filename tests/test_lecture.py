@@ -118,3 +118,11 @@ def test_rejouer_compare_aussi_le_total_et_la_coupe(monkeypatch):
     monkeypatch.undo()
     monkeypatch.setattr("lecteur.lecture.couper", lambda t, limite, compter: (t[:50], True))
     assert rejouer(r, TEXTE) == "la coupe du texte a changé"
+
+
+def test_deux_echecs_ecartent_mais_pas_une_panne():
+    from lecteur.lecture import Ecartee
+    with pytest.raises(Ecartee, match="VTL : réponse coupée"):
+        lire_officiel(C, TEXTE, FauxServeur(Alerte("réponse coupée"), Alerte("réponse coupée")), "qwen")
+    with pytest.raises(Panne):
+        lire_officiel(C, TEXTE, FauxServeur(Panne("serveur arrêté")), "qwen")

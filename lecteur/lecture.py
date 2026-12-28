@@ -11,6 +11,10 @@ from lecteur.extraction import couper, empreinte
 from lecteur.sec import NEW_YORK, Communique
 
 
+class Ecartee(Alerte):
+    """Deux lectures inutilisables : l'entreprise est écartée pour la saison."""
+
+
 @dataclass(frozen=True)
 class Lecture:
     communique: Communique
@@ -94,4 +98,4 @@ def lire_officiel(communique: Communique, texte: str, serveur, modele: str, cond
         if not lecture.fausses:
             return lecture
         motif = f"citation fausse pour {', '.join(lecture.fausses)}"
-    raise Alerte(f"{communique.ticker} : {motif}")
+    raise Ecartee(f"{communique.ticker} : {motif}")
