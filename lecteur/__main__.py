@@ -62,6 +62,9 @@ def _analyseur() -> argparse.ArgumentParser:
     co.add_argument("--copie-seule", action="store_true", help="n'utiliser que la copie gardée avec le projet")
     pa = commandes.add_parser("passage", help="chercher les communiqués à lire et les répartir entre les machines")
     pa.add_argument("--sortie", type=Path, required=True)
+    en = commandes.add_parser("enregistrer", help="contrôler puis archiver les résultats des machines")
+    en.add_argument("--travail", type=Path, required=True)
+    en.add_argument("--sorties", type=Path, required=True, help="dossier des fichiers écrits par les machines")
     return a
 
 
@@ -85,6 +88,12 @@ def _passage(a: argparse.Namespace) -> None:
         with open(sortie, "a", encoding="utf-8") as f:
             f.write(f"utile={json.dumps(t.utile)}\nmachines={json.dumps(list(range(len(t.lots))))}\n")
     print(f"{t.trouves} nouveau(x) communiqué(s) pour {len(t.lots)} machine(s), {t.restants} en attente, {len(t.refus)} refus", *t.alertes, sep="\n")
+
+
+def _enregistrer(a: argparse.Namespace) -> None:
+    t = passage.Travail.depuis_json(a.travail.read_text(encoding="utf-8"))
+    j = passage.enregistrer(_cadre(), t, list(a.sorties.glob("*.jsonl")), _maintenant(), os.environ.get("SEC_CONTACT", ""), os.environ.get("GITHUB_SHA", ""))
+    print(f"{j['lus']} lu(s), {j['refuses']} refus, {j['restants']} en attente")
 
 
 def _reconnaissance(a: argparse.Namespace) -> None:
@@ -249,7 +258,7 @@ def _fichiers(a: argparse.Namespace) -> None:
 
 COMMANDES = {
     "reconnaissance": _reconnaissance, "lire": _lire, "tirer": _tirer, "tirer-reglage": _tirer_reglage, "mesurer": _mesurer, "liste": _liste, "verifier": _verifier, "fichiers": _fichiers,
-    "passage": _passage,
+    "passage": _passage, "enregistrer": _enregistrer,
     "geler": lambda a: gel.geler(RACINE, a.modele),
     "reparer": lambda a: gel.reparer(RACINE, a.fichiers, a.motif, os.environ.get("SEC_CONTACT", ""), a.relectures),
 }
