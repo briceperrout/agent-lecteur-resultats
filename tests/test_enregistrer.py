@@ -111,3 +111,10 @@ def test_commande(c, tmp_path, monkeypatch, capsys):
     assert commandes.principal(["enregistrer", "--travail", str(tmp_path / "t.json"), "--sorties", str(tmp_path / "sortie")]) == 0
     j = json.loads(lignes(c.dossier / "journal.jsonl")[0])
     assert (j["lus"], j["restants"], j["version"]) == (1, 1, "f" * 40)
+
+
+def test_une_saison_decidee_ne_recoit_plus_rien(c, tmp_path):
+    from lecteur.registre import ajouter
+    ajouter(c.dossier / "decisions.jsonl", [json.dumps({"decision": "2027-05-28"})], CONTACT)
+    j = enregistrer(c, travail(c, [1]), [sortie(tmp_path, 0, lue(1))], NUIT, CONTACT, "abc")
+    assert "saison déjà décidée" in j["alertes"][0] and (j["lus"], j["restants"]) == (0, 0) and etat(c, c.saisons[0]).notees == {}

@@ -2,14 +2,14 @@
 
 import json
 from collections.abc import Callable
-from dataclasses import asdict, dataclass
+from dataclasses import asdict, dataclass, replace
 from datetime import date, datetime
 from pathlib import Path
 
 from lecteur import Alerte, Panne, modele, sec
 from lecteur.cadre import VEILLE, Cadre, saison_ouverte
 from lecteur.lecture import Lecture
-from lecteur.registre import (Refus, ajouter, decision_attendue, dossier_de, etat, ligne_lecture, ligne_refus, lignes, refus_depuis,
+from lecteur.registre import (Refus, ajouter, decision_attendue, decisions, dossier_de, etat, ligne_lecture, ligne_refus, lignes, refus_depuis,
                               verifier_le_secret)
 from lecteur.sec import NEW_YORK, Communique, PasEncore
 
@@ -48,7 +48,8 @@ def _utile(c: Cadre, jour: date) -> bool:
     """Le premier passage du jour travaille toujours. Les suivants seulement s'il reste quelque chose à faire."""
     if decision_attendue(c, jour):
         return True
-    if saison_ouverte(c, jour) is None:
+    s = saison_ouverte(c, jour)
+    if s is None or s.decision in decisions(c):
         return False
     du_jour = [x for x in map(json.loads, lignes(c.dossier / "journal.jsonl")) if x["date"] == jour.isoformat()]
     return not du_jour or du_jour[-1]["restants"] > 0
@@ -121,6 +122,9 @@ def _controler(resultats: list[Lecture | Refus], t: Travail, conditions: str) ->
 
 def enregistrer(c: Cadre, t: Travail, sorties: list[Path], maintenant: datetime, contact: str, version: str) -> dict:
     """Tout contrôler, puis tout écrire. Un résultat douteux bloque le passage entier : rien n'est écrit."""
+    if t.saison in decisions(c):  # une saison décidée ne bouge plus : ses positions doivent rester recalculables
+        t = replace(t, lots=[], refus=[], restants=0, alertes=[*t.alertes, "lectures arrivées trop tard, saison déjà décidée"])
+        sorties = []
     resultats = [x for f in sorted(sorties) for x in _resultats(f)]
     _controler(resultats, t, modele.conditions(c.modele))
     lectures, refus = [x for x in resultats if isinstance(x, Lecture)], [*t.refus, *(x for x in resultats if isinstance(x, Refus))]

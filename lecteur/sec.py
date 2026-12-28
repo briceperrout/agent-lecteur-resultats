@@ -145,3 +145,12 @@ def dernier_communique(
     alerte = Alerte(f"{ticker} : {motif}")
     alerte.depose_le, alerte.accession = max(trouves)[:2]
     raise alerte
+
+
+def cotee(cik: int, contact: str, lire: Callable[[str, str], bytes] = recuperer) -> bool:
+    """Vrai si la SEC indique encore une place boursière. Le formulaire 25 ne suffit pas : il sert aussi pour de simples obligations."""
+    try:
+        places = json.loads(lire(f"https://data.sec.gov/submissions/CIK{cik:010d}.json", contact))["exchanges"]
+    except (ValueError, KeyError):
+        raise Alerte(f"place boursière illisible pour l'entreprise {cik}") from None
+    return any(places)

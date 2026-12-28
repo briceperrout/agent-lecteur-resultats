@@ -9,7 +9,7 @@ import time
 from datetime import date, datetime
 from pathlib import Path
 
-from lecteur import RACINE, Alerte, Panne, essais, extraction, gel, lecture, modele, modele_config, passage, reconnaissance, reglages, sec
+from lecteur import RACINE, Alerte, Panne, decision, essais, extraction, gel, lecture, modele, modele_config, passage, reconnaissance, reglages, sec
 from lecteur.cadre import Cadre, cadre
 from lecteur.registre import Refus, ligne_lecture, ligne_refus
 
@@ -64,6 +64,7 @@ def _analyseur() -> argparse.ArgumentParser:
     pa.add_argument("--sortie", type=Path, required=True)
     en = commandes.add_parser("enregistrer", help="contrôler puis archiver les résultats des machines")
     en.add_argument("--travail", type=Path, required=True)
+    commandes.add_parser("decider", help="publier les positions, si une décision est attendue")
     en.add_argument("--sorties", type=Path, required=True, help="dossier des fichiers écrits par les machines")
     return a
 
@@ -94,6 +95,11 @@ def _enregistrer(a: argparse.Namespace) -> None:
     t = passage.Travail.depuis_json(a.travail.read_text(encoding="utf-8"))
     j = passage.enregistrer(_cadre(), t, list(a.sorties.glob("*.jsonl")), _maintenant(), os.environ.get("SEC_CONTACT", ""), os.environ.get("GITHUB_SHA", ""))
     print(f"{j['lus']} lu(s), {j['refuses']} refus, {j['restants']} en attente")
+
+
+def _decider(a: argparse.Namespace) -> None:
+    d = decision.decider(_cadre(), _maintenant(), os.environ.get("SEC_CONTACT", ""))
+    print("aucune décision à publier" if d is None else json.dumps(d, ensure_ascii=False))
 
 
 def _reconnaissance(a: argparse.Namespace) -> None:
@@ -258,7 +264,7 @@ def _fichiers(a: argparse.Namespace) -> None:
 
 COMMANDES = {
     "reconnaissance": _reconnaissance, "lire": _lire, "tirer": _tirer, "tirer-reglage": _tirer_reglage, "mesurer": _mesurer, "liste": _liste, "verifier": _verifier, "fichiers": _fichiers,
-    "passage": _passage, "enregistrer": _enregistrer,
+    "passage": _passage, "enregistrer": _enregistrer, "decider": _decider,
     "geler": lambda a: gel.geler(RACINE, a.modele),
     "reparer": lambda a: gel.reparer(RACINE, a.fichiers, a.motif, os.environ.get("SEC_CONTACT", ""), a.relectures),
 }

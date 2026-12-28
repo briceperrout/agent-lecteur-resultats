@@ -148,3 +148,10 @@ def test_commande(tmp_path, monkeypatch, capsys):
     assert (tmp_path / "o").read_text() == "utile=true\nmachines=[0, 1]\n"
     assert len(Travail.depuis_json((tmp_path / "t.json").read_text()).lots) == 2
     assert "exemple" not in capsys.readouterr().out
+
+
+def test_une_saison_decidee_n_est_plus_completee(tmp_path):
+    c = projet(tmp_path, 1)
+    ajouter(c.dossier / "journal.jsonl", [json.dumps({"date": "2027-05-28", "restants": 3})], CONTACT)
+    ajouter(c.dossier / "decisions.jsonl", [json.dumps({"decision": "2027-05-28"})], CONTACT)
+    assert chercher(c, ny(2027, 5, 28, 13, 0), CONTACT, interdit).utile is False
