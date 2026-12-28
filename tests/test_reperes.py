@@ -84,3 +84,8 @@ def test_les_citations_deja_jugees():
 def test_tous_les_criteres_ont_une_regle():
     for c in CRITERES:
         assert passages(c, "rien ici\nqui parle de quoi que ce soit") == []
+
+
+def test_une_rangee_trop_courte_se_complete_avec_la_suite():
+    texte = "Operating margin | 32.0% | 33.4%\nOther income was small\nMargin | 3%"
+    assert cites("marges", texte) == ["Operating margin | 32.0% | 33.4% Other"]  # la dernière ligne n'a pas de suite

@@ -42,7 +42,7 @@ _EXCEPTIONNEL = re.compile(r"\bone-time|tariff refunds?", re.I)
 _GUIDANCE, _CHANGEMENT = re.compile(r"\b(?:guidance|outlook)\b", re.I), re.compile(CHANGEMENT, re.I)
 
 
-def _fins(ligne: str, critere: str, sous_un_titre: bool) -> list[tuple[int, int]]:
+def _fins(ligne: str, suite: list[str], critere: str, sous_un_titre: bool) -> list[tuple[int, int]]:
     """Pour chaque début possible, la première position où le passage contient le sujet et les chiffres du critère."""
     if _EXCLUS[critere].search(ligne) or critere in ("benefice", "marges") and CUMUL.search(ligne) and not TRIMESTRE.search(ligne):
         return []
@@ -73,16 +73,22 @@ def _fins(ligne: str, critere: str, sous_un_titre: bool) -> list[tuple[int, int]
             if compte >= MOTS_MINIMUM and mots[j][1] >= fin:
                 trouves.append((i, j + 1))
                 break
+        else:  # une rangée trop courte se complète avec les mots suivants
+            for j, mot in enumerate(suite if i == 0 else [], len(mots) + 1):
+                compte += bool(re.search(r"\w", mot))
+                if compte >= MOTS_MINIMUM:
+                    trouves.append((i, j))
+                    break
     return trouves
 
 
 def _par_ligne(critere: str, texte: str) -> list[tuple[int, str, list[tuple[int, int]]]]:
     """(rang du premier mot, ligne, débuts de passage) pour chaque ligne qui en contient."""
-    resultat, rang, titre = [], 0, -PORTEE - 1
+    resultat, rang, titre, mots = [], 0, -PORTEE - 1, texte.split()
     for n, ligne in enumerate(texte.split("\n")):
         en_tete = critere == "previsions" and _GUIDANCE.search(ligne) and len(ligne.split()) <= 15
         tableau = critere == "previsions" and "|" in ligne and n - titre <= PORTEE
-        if debuts := _fins(ligne, critere, bool(tableau)):
+        if debuts := _fins(ligne, mots[rang + len(ligne.split()):][:20], critere, bool(tableau)):
             resultat.append((rang, ligne, debuts))
         if en_tete:
             titre = n

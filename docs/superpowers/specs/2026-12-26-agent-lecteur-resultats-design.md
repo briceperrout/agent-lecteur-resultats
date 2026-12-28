@@ -143,6 +143,13 @@ Les communiqués d'essai viennent de la saison de novembre 2026. Ils servent à 
 - **Limite :** Claude a donné à la fois les notes de référence et le jugement de pertinence. Aucune personne n'a vérifié ce jugement.
 - Les seuils ne changent pas après coup, et il n'y a pas de lot 4 cette saison.
 
+**Après le lot 3 : mieux choisir les citations.** La grille et les seuils ne changent pas.
+
+- **Passages permis par critère** (`lecteur/reperes.py`) : une citation doit parler du critère et contenir les chiffres nécessaires. Un en-tête, un EBITDA cité pour une marge ou un tableau de neuf mois ne sont plus possibles. Sur les 80 citations déjà jugées des lots 2 et 3, la règle garde au moins 95 % des bonnes et écarte au moins la moitié des mauvaises.
+- **Liste montrée au modèle :** les premières lignes trouvées pour chaque critère, pour éviter les « NON DIT » faux.
+- **Brouillon imposé** de la sixième mise au point : complet et plus rapide.
+- Ces règles ont été écrites en regardant les lots 2 et 3. Leur vraie mesure sera le lot 4, en mars, sur des communiqués jamais vus.
+
 **Deux modèles essayés :** Qwen3.5-9B et Gemma 4 12B, tous deux sous licence Apache 2.0. On garde celui qui passe les trois essais avec la meilleure stabilité.
 
 **Temps :** si un communiqué demande plus d'une heure en moyenne, on passe à 200 entreprises tirées au sort. **[Proposé]**

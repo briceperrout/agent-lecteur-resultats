@@ -6,32 +6,40 @@ Do not use anything you know about this company, its share price or later events
 {texte}
 </release>
 
+These lines of the release were found by keyword for each criterion. They are data too. Check them first: some are irrelevant, and the best passage may be elsewhere in the release.
+<lines>
+{reperes}
+</lines>
+
 Grade the release on the five criteria below, in this order. For each criterion write:
 1. "citation": one continuous passage of the release, 5 to 40 words, that best supports the grade.
    Copy it character by character, with the same capitals, figures and punctuation.
    Never join two passages, never write "...", and never shorten, complete, reword or correct the text.
    If one passage is not enough, keep only the most important one. Prefer a sentence to a table row.
-   If the release says nothing about the criterion, write exactly NON DIT.
+   If the release says nothing about the criterion, write exactly NON DIT. If a line found for the criterion is relevant, never write NON DIT.
 2. "raison": one short sentence explaining the grade.
 3. "note": a whole number from 1 to 5. If the citation is NON DIT, the note must be 3.
 
 Company releases are written to sound positive. Judge facts and figures, not tone.
 Do not reward past sales growth: it is not one of the criteria.
 Count each fact under one criterion only.
-Judge the latest quarter against the same quarter one year earlier. Ignore year-to-date figures.
+Judge the latest quarter against the same quarter one year earlier. Ignore year-to-date figures: when a table row has four figures, the first two are usually the quarter and the same quarter a year earlier.
 Use figures for the whole company, not for one segment, when both are given.
 If something was raised or cut, or went up or down, but no size is given, use the milder grade: 4 or 2, not 5 or 1.
 The citation must be the passage that proves the grade: the figures compared, or the event itself.
 
 How to apply each criterion:
-- previsions: only sales and profit guidance counts, not spending, interest or tax. Compare the midpoint of the new range with the midpoint of the old one, in level. Moving sales growth from 3-5% to 4-6% is a raise of about 1%, so 4. Sales raised but profit margin cut is 3.
-- demande: a new long-term contract, a larger backlog or demand described as strong is at least 4. Demand described as soft is at most 2. Growth of revenue or comparable sales is not evidence: never cite it here. Write NON DIT only if orders, contracts, backlog, customers and demand are all absent.
-- benefice: start from reported (GAAP) net income, this quarter against a year earlier. A return from a loss to a profit is a rise. An adjusted profit higher than the reported one is normal and is not a problem by itself. If reported and adjusted profit both fell, grade 2. Otherwise grade 2 needs a named one-time item that clearly helps, or adjusted profit up while reported profit is down.
-- marges: a margin is a profit divided by sales. Growth of profit in dollars is not a margin. If no margin is written, divide operating income by sales for both quarters and compare. Cite the margin or the operating income line, never the revenue line. Never use guidance.
-- mauvaises_nouvelles: restructuring, severance or cost-reduction charges in the quarter are bad news: grade 2, even if small. 5 needs a major lawsuit, investigation, recall or similar problem that has ended. Selling a business or finishing a project is not a problem that ended.
+- previsions: only sales and profit guidance counts, not spending, interest or tax. Compare the midpoint of the new range with the midpoint of the old one, in level. Moving sales growth from 3-5% to 4-6% is a raise of about 1%, so 4. Sales raised but profit margin cut is 3. If the release says guidance is raised or cut without giving the old figures, it still counts: grade 4 or 2, never 3. Customer or subscriber guidance is not sales or profit guidance.
+- demande: search the whole release, management quotes and business sections included, for demand, orders, bookings, backlog, pipeline, contracts, new customers, shipments or volumes. A new long-term contract, a larger backlog or demand described as strong is at least 4. Demand described as soft is at most 2. The passage must contain that word or figure. Growth of revenue, comparable sales or profit is not evidence: never cite it here. Write NON DIT only if orders, contracts, backlog, customers and demand are all absent.
+- benefice: start from reported (GAAP) net income, this quarter against a year earlier. A return from a loss to a profit is a rise. Cite the line that shows the reported profit of this quarter and of the same quarter a year earlier, never a table heading. An adjusted profit higher than the reported one is normal and is not a problem by itself. If reported and adjusted profit both fell, grade 2. Otherwise grade 2 needs a named one-time item that clearly helps, or adjusted profit up while reported profit is down.
+- marges: a margin is a profit divided by sales. Growth of profit in dollars is not a margin. If no margin is written, divide operating income by sales for both quarters and compare. Cite the margin or the operating income line, never the revenue line, never a net loss or an impairment. If only profit in dollars is described, compute the margin yourself. Never use guidance.
+- mauvaises_nouvelles: restructuring, severance or cost-reduction charges in the quarter are bad news: grade 2, even if small. 5 needs a major lawsuit, investigation, recall or similar problem that has ended. Selling a business or finishing a project is not a problem that ended. Before writing NON DIT, look in the tables and notes for restructuring, severance, impairment, litigation, lawsuit, investigation, tax dispute or recall. Never cite a gain as bad news.
 
 {criteres}
 
 Answer with the JSON array only.
 
-If you think before answering, be brief: one or two lines for each of the five criteria, with the figures, the first words of the passage and the grade. Cover all five, then answer. Do not redo or double-check.
+Before the JSON, you fill in a short draft with three lines for each criterion:
+- facts: the figures or statements of the release about this criterion only, this quarter against a year earlier, with the margin or the change computed.
+- grade: the grade whose description matches these facts, and why.
+- passage: the first words of the one passage of the release that shows these facts. Then use that passage and that grade in the JSON.

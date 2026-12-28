@@ -5,7 +5,8 @@ import re
 from dataclasses import dataclass
 
 from lecteur import Alerte
-from lecteur.consigne import CRITERES, MOTS_MINIMUM, NON_DIT
+from lecteur.consigne import CRITERES, NON_DIT
+from lecteur.reperes import MOTS_MINIMUM
 
 NEUTRE = 3  # note interne de 1 à 5 qui vaut 0 dans la grille
 EQUIVALENTS = str.maketrans(

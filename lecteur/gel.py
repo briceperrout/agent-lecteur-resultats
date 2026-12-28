@@ -25,7 +25,7 @@ from lecteur.sec import NEW_YORK, dernier_communique, recuperer
 SPEC = "docs/superpowers/specs/2026-12-26-agent-lecteur-resultats-design.md"
 REGLES = ("gel/regles.yaml", "gel/entreprises.csv", "gel/modele.yaml", "llama.yaml", "contraintes.txt", SPEC)
 DOSSIER_REGLES = "consigne"
-CODE = tuple(f"lecteur/{n}.py" for n in ("__init__", "sec", "extraction", "consigne", "controle", "modele", "lecture"))
+CODE = tuple(f"lecteur/{n}.py" for n in ("__init__", "sec", "extraction", "reperes", "consigne", "controle", "modele", "lecture"))
 CODE_DECISION = tuple(f"lecteur/{n}.py" for n in ("cadre", "registre", "passage", "machine", "decision", "temoin"))  # ne change aucune note : pas de nouveau lot à refaire
 PARLE_AU_MODELE = {f"lecteur/{n}.py" for n in ("__init__", "modele", "lecture")}  # refaire les notes sans le modèle n'y suffit pas
 REGISTRE, REPARATIONS = "gel/empreintes.json", "gel/reparations.jsonl"

@@ -6,11 +6,11 @@ import re
 import yaml
 
 from lecteur import RACINE
+from lecteur.reperes import passages, reperes
 
 CRITERES = ("previsions", "demande", "benefice", "marges", "mauvaises_nouvelles")
 ORDRES = tuple(CRITERES[i:] + CRITERES[:i] for i in range(len(CRITERES)))  # le premier est officiel, le deuxième sert à la relecture
 NON_DIT = "NON DIT"
-MOTS_MINIMUM = 5  # par citation
 RAISON_MAX = 300  # caractères
 
 DEBUT_DE_BLOC = re.compile(r"<(?=\s*/?\s*release)", re.I)
@@ -33,8 +33,8 @@ def _criteres(ordre: tuple[str, ...]) -> str:
 
 def consigne(texte: str, ordre: tuple[str, ...]) -> str:
     modele = (RACINE / "consigne/consigne.txt").read_text(encoding="utf-8").strip()
-    valeurs = {"{texte}": neutraliser(texte), "{criteres}": _criteres(ordre)}
-    return re.sub(r"\{texte\}|\{criteres\}", lambda m: valeurs[m[0]], modele)
+    valeurs = {"{texte}": neutraliser(texte), "{criteres}": _criteres(ordre), "{reperes}": reperes(ordre, neutraliser(texte))}
+    return re.sub(r"\{texte\}|\{criteres\}|\{reperes\}", lambda m: valeurs[m[0]], modele)
 
 
 def _litteral(texte: str) -> str:
@@ -42,36 +42,40 @@ def _litteral(texte: str) -> str:
     return json.dumps(json.dumps(texte, ensure_ascii=False)[1:-1], ensure_ascii=False)
 
 
-def _regles_de_citation(texte: str) -> list[str]:
-    """Une citation commence à n'importe quel mot, compte au moins cinq mots et suit le texte mot à mot jusqu'à la fin de la ligne.
+def _regles_de_citation(ordre: tuple[str, ...], texte: str) -> list[str]:
+    """Chaque critère a ses propres débuts de passage : ceux qui parlent de lui, avec leurs chiffres. La suite va mot à mot jusqu'à la fin de la ligne.
 
-    Le modèle choisit un passage : il ne peut ni le reformuler, ni en coller deux. `sN` est la suite possible à partir du mot N.
+    Le modèle choisit un passage : il ne peut ni le reformuler, ni en coller deux, ni citer une ligne hors sujet. `sN` est la suite possible à partir du mot N.
     """
     mots = [(m, i == 0) for ligne in texte.split("\n") for i, m in enumerate(ligne.split())]  # (mot, début de ligne)
-    debuts, fin, compte = [], 0, 0
-    for i, (mot, _) in enumerate(mots):
-        while compte < MOTS_MINIMUM and fin < len(mots):
-            compte += bool(re.search(r"\w", mots[fin][0]))
-            fin += 1
-        if compte < MOTS_MINIMUM:
-            break
-        if re.search(r"\w", mot):
-            debuts.append(f"{_litteral(' '.join(m for m, _ in mots[i:fin]))} s{fin}")
-            compte -= 1
-    if not debuts:
-        return [f'citation ::= "{NON_DIT}"']
-    suites = [f's{i} ::= ""' if debut else f"s{i} ::= ({_litteral(' ' + mot)} s{i + 1})?" for i, (mot, debut) in enumerate(mots)]
-    return [f'citation ::= "{NON_DIT}" | passage', f"passage ::= {' | '.join(debuts)}", *suites, f's{len(mots)} ::= ""']
+    regles, utiles = [], set()
+    for n, critere in enumerate(ordre):
+        debuts = passages(critere, texte)
+        utiles |= {fin for _, fin in debuts}
+        regles.append(f"citation{n} ::= " + " | ".join(
+            [f'"{NON_DIT}"', *(f"{_litteral(' '.join(m for m, _ in mots[a:b]))} s{b}" for a, b in debuts)]))
+    suites, suivant = [], False
+    for i in range(len(mots) + 1):
+        if suivant or i in utiles:
+            suivant = i < len(mots) and not mots[i][1]
+            suites.append(f"s{i} ::= ({_litteral(' ' + mots[i][0])} s{i + 1})?" if suivant else f's{i} ::= ""')
+    return regles + suites
 
 
 def grammaire(ordre: tuple[str, ...], texte: str) -> str:
     """Grammaire GBNF : les cinq critères dans l'ordre, avec une citation prise dans `texte`, une raison, puis une note de 1 à 5."""
     objets = ' ",\\n" '.join(
-        f'"{{\\"critere\\":\\"{nom}\\",\\"citation\\":\\"" citation "\\",\\"raison\\":\\"" raison "\\",\\"note\\":" [1-5] "}}"' for nom in ordre
+        f'"{{\\"critere\\":\\"{nom}\\",\\"citation\\":\\"" citation{n} "\\",\\"raison\\":\\"" raison "\\",\\"note\\":" [1-5] "}}"' for n, nom in enumerate(ordre)
     )
     return "\n".join([
         f'root ::= "[" {objets} "]"',
         f"raison ::= c{{0,{RAISON_MAX}}}",
         'c ::= [^"\\\\\\x00-\\x1F] | "\\\\" (["\\\\/bfnrt] | "u" [0-9a-fA-F]{4})',
-        *_regles_de_citation(neutraliser(texte)),
+        *_regles_de_citation(ordre, neutraliser(texte)),
     ]) + "\n"
+
+
+def grammaire_du_brouillon(ordre: tuple[str, ...]) -> str:
+    """Ce que le modèle écrit avant de répondre : pour chaque critère, les chiffres, la note et le passage. Trop court pour être coupé."""
+    blocs = " ".join(f'"[{nom}]\\nfacts: " faits "\\ngrade: " [1-5] " because " motif "\\npassage: " extrait "\\n"' for nom in ordre)
+    return "\n".join([f"root ::= {blocs}", "faits ::= [^\\n]{10,500}", "motif ::= [^\\n]{5,200}", "extrait ::= [^\\n]{5,250}"]) + "\n"

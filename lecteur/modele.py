@@ -197,15 +197,16 @@ class Serveur:
     def compter(self, texte: str) -> int:
         return len(self._poster("/tokenize", {"content": texte})["tokens"])
 
-    def demander(self, consigne: str, grammaire: str) -> Reponse:
+    def demander(self, consigne: str, grammaire: str, brouillon: str = "") -> Reponse:
         debut, r = time.monotonic(), self.reglages
         message = {"messages": [{"role": "user", "content": consigne}], "chat_template_kwargs": self.reflexion["arguments"] if self.reflexion else {"enable_thinking": False}}
         texte = DATE_DU_JOUR.sub(DATE_FIGEE, self._poster("/apply-template", message)["prompt"])
         commun, pensee = {"temperature": r["temperature"], "seed": r["seed"]}, ""
         if x := self.reflexion:
-            # Texte libre, puis fermé d'office. La suite repart du même calcul au lieu de relire tout le communiqué.
+            # Brouillon au format imposé, puis fermé d'office. La suite repart du même calcul au lieu de relire tout le communiqué.
+            texte += x["debut"]
             pensee = self._poster("/completion", commun | {
-                "prompt": texte, "stop": [x["arret"]], "n_predict": x["limite"], "cache_prompt": False})["content"]
+                "prompt": texte, "grammar": brouillon, "stop": [x["arret"]], "n_predict": x["limite"], "cache_prompt": False})["content"]
             texte += pensee + x["arret"] + x["suite"]
         rendu = self._poster("/completion", commun | {
             "prompt": texte, "grammar": grammaire, "n_probs": 20, "n_predict": r["limite_reponse"], "cache_prompt": self.reflexion is not None})

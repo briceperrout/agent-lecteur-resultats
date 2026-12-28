@@ -43,11 +43,12 @@ class Faux(BaseHTTPRequestHandler):
             assert effort == "low" or q["chat_template_kwargs"] == {"enable_thinking": False}
             debut = "<u>" if effort is None else "<u>Current date: 2031-05-06 "
             return self.rendre({"prompt": debut + q["messages"][0]["content"] + "</u>"})
-        if "grammar" not in q:
+        if q.get("grammar") == "root ::= brouillon":
+            assert q["prompt"].endswith("</u><pense>")
             assert q["stop"] == ["<fin>"] and q["n_predict"] == 50 and q["cache_prompt"] is False and "Current date: 2027-01-01 " in q["prompt"]
             return self.rendre({"content": "je pense", "stop_type": "limit" if scenario == "pense trop" else "word", "truncated": False})
         if "Current date" in q["prompt"]:
-            assert q["prompt"].endswith("</u>je pense<fin><final>") and q["cache_prompt"] is True
+            assert q["prompt"].endswith("</u><pense>je pense<fin><final>") and q["cache_prompt"] is True
             q["cache_prompt"] = False
         assert q["prompt"].startswith("<u>") and q["cache_prompt"] is False and q["temperature"] == 0 and q["n_probs"] == 20
         if scenario == "meurt":

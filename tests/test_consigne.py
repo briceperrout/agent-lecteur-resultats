@@ -5,7 +5,7 @@ import pytest
 import yaml
 
 from lecteur import RACINE
-from lecteur.consigne import CRITERES, ORDRES, consigne, grammaire, neutraliser
+from lecteur.consigne import CRITERES, ORDRES, consigne, grammaire, grammaire_du_brouillon, neutraliser
 
 
 def test_cinq_ordres_equilibres():
@@ -47,26 +47,22 @@ def test_les_comparaisons_restent_lisibles():
     assert neutraliser("margin < 5% and > 3%") == "margin < 5% and > 3%"
 
 
-TEXTE = 'Sales rose 5% to "$10" million.\nOrders | $20 | 12%\nWe expect more growth in 2027.'
+TEXTE = 'Demand rose "5%" in\\on Europe this year, and orders rose too.\nOrders | $20 | 12%\nMargins were flat overall.\nOperating margin | 22.4% | 19.3% | 310 bps'
 
 
-def passages(texte):
-    """Tous les passages que la grammaire autorise, relus depuis ses règles."""
-    regles = dict(x.split(" ::= ", 1) for x in grammaire(CRITERES, texte).splitlines())
-
-    def lit(s):
-        return json.loads(s)
+def possibles(texte, critere, ordre=CRITERES):
+    """Toutes les citations que la grammaire autorise pour un critère, relues depuis ses règles."""
+    regles = dict(x.split(" ::= ", 1) for x in grammaire(ordre, texte).splitlines())
 
     def suites(nom):
         yield ""
         if (r := regles[nom]) != '""':
             m = re.fullmatch(r'\((".*") (s\d+)\)\?', r)
             for x in suites(m[2]):
-                yield lit(m[1]) + x
-    trouves = set()
-    for debut, suite in re.findall(r'("(?:[^"\\]|\\.)*") (s\d+)', regles["passage"]):
-        trouves |= {json.loads(f'"{lit(debut)}{x}"') for x in suites(suite)}
-    return trouves
+                yield json.loads(m[1]) + x
+    regle = regles[f"citation{ordre.index(critere)}"]
+    assert regle.startswith('"NON DIT"')
+    return {json.loads(f'"{json.loads(debut)}{x}"') for debut, suite in re.findall(r'("(?:[^"\\]|\\.)*") (s\d+)', regle) for x in suites(suite)}
 
 
 def test_grammaire():
@@ -76,21 +72,26 @@ def test_grammaire():
     assert "[1-5]" in racine and '"NON DIT"' in g and "{0,300}" in g
 
 
-def test_seuls_les_passages_du_texte_sont_possibles():
-    p = passages(TEXTE)
-    plat = TEXTE.replace("\n", " ")
+def test_seuls_les_passages_du_critere_sont_possibles():
+    p, plat = possibles(TEXTE, "demande"), TEXTE.replace("\n", " ")
     assert all(x in plat and len(re.findall(r"\S*\w\S*", x)) >= 5 for x in p)
-    assert {'Sales rose 5% to "$10"', 'Sales rose 5% to "$10" million.', "We expect more growth in", "We expect more growth in 2027."} <= p
-    assert "Orders | $20 | 12% We expect" in p  # une rangée trop courte se complète avec la suite
-    assert "Sales rose 5% to" not in p
+    assert {'Demand rose "5%" in\\on Europe', TEXTE.split("\n")[0], "and orders rose too." } - p == {"and orders rose too."}  # quatre mots seulement
+    assert "Orders | $20 | 12% Margins were" in p  # une rangée trop courte se complète avec la suite
+    assert not any("margin |" in x or x.startswith("Margins") for x in p)
+    assert possibles(TEXTE, "marges") == {"Operating margin | 22.4% | 19.3% | 310", "Operating margin | 22.4% | 19.3% | 310 bps"}
 
 
 def test_un_passage_s_arrete_en_fin_de_ligne():
-    assert not any("million. Orders" in x and x.startswith("Sales") for x in passages(TEXTE))
+    assert not any("too. Orders" in x for x in possibles(TEXTE, "demande"))
 
 
-def test_texte_trop_court_pour_un_passage():
-    assert "passage" not in grammaire(CRITERES, "a b c")
+@pytest.mark.parametrize("ordre", ORDRES)
+def test_chaque_critere_garde_ses_passages_dans_tous_les_ordres(ordre):
+    assert all(possibles(TEXTE, c, ordre) == possibles(TEXTE, c) for c in CRITERES)
+
+
+def test_rien_a_citer():
+    assert all(possibles("a b c", c) == set() for c in CRITERES)
 
 
 @pytest.mark.parametrize("piege", ["< /release>", "</release\n>", "</ RELEASE foo=1", "<release " + "x" * 200 + ">"])
@@ -112,3 +113,14 @@ def test_la_consigne_demande_un_seul_passage_continu():
 def test_precisions_de_notation():
     c = consigne("x", CRITERES)
     assert "no size is given, use the milder grade" in c and "whole company, not for one segment" in c
+
+
+@pytest.mark.parametrize("ordre", ORDRES)
+def test_le_brouillon_traite_chaque_critere_une_fois_et_reste_court(ordre):
+    """Libre, la réflexion était coupée avant le dernier critère : le format impose les cinq, avec une longueur limitée."""
+    g = grammaire_du_brouillon(ordre)
+    racine = next(x for x in g.splitlines() if x.startswith("root"))
+    assert re.findall(r"\[(\w+)\]", racine) == list(ordre)
+    assert racine.count('grade: " [1-5]') == racine.count('facts: " faits') == racine.count('passage: " extrait') == 5
+    longueurs = [int(n) for n in re.findall(r"\{\d+,(\d+)\}", g)]
+    assert len(longueurs) == 3 and 5 * sum(longueurs) <= 5000
