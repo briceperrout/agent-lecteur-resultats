@@ -26,7 +26,14 @@ def test_horaires_et_file_d_attente(nuit):
 def test_place_laissee_au_juge_et_duree(nuit):
     lire = nuit["jobs"]["lire"]
     assert lire["strategy"]["max-parallel"] == 16 and lire["strategy"]["fail-fast"] is False and lire["timeout-minutes"] == 350
-    assert any("--secondes-max 13800" in e.get("run", "") for e in lire["steps"])
+    lecture = next(e for e in lire["steps"] if "lecteur lire" in e.get("run", ""))
+    assert lecture["timeout-minutes"] == "${{ fromJSON(needs.chercher.outputs.minutes) }}"  # raccourci le jour d'une décision
+    assert any(e.get("if") == "always()" and "upload-artifact" in e.get("uses", "") for e in lire["steps"])
+
+
+def test_un_passage_qui_a_attendu_voit_les_dernieres_archives(nuit):
+    for nom in ("chercher", "lire", "enregistrer"):
+        assert nuit["jobs"][nom]["steps"][0]["with"]["ref"] == "${{ github.ref_name }}"
 
 
 def test_droits_au_plus_juste(nuit):
@@ -56,7 +63,7 @@ def test_une_machine_en_panne_n_empeche_pas_d_enregistrer(nuit):
     ("manquee", None, "manquée"),
 ])
 def test_alerte_grave(etat, execution, attendu):
-    a = alerte_grave({"decision": "2027-05-28", "execution": execution, "etat": etat, "notees": 299})
+    a = alerte_grave({"decision": "2027-05-28", "execution": execution, "etat": etat, "notees": 299, "renommees": {}, "non_verifiees": []})
     assert a is None if attendu is None else attendu in a and "2027-05-28" in a
 
 
@@ -89,7 +96,7 @@ def test_decider_transmet_l_alerte(tmp_path, monkeypatch):
     projet(tmp_path)
     monkeypatch.setattr(commandes, "RACINE", tmp_path)
     monkeypatch.setattr(commandes.gel, "verifier", lambda r: [])
-    monkeypatch.setattr(commandes.decision, "decider", lambda *a: {"decision": "2027-05-28", "execution": None, "etat": "manquee", "notees": 0})
+    monkeypatch.setattr(commandes.decision, "decider", lambda *a: {"decision": "2027-05-28", "execution": None, "etat": "manquee", "notees": 0, "renommees": {}, "non_verifiees": []})
     monkeypatch.setenv("GITHUB_OUTPUT", str(tmp_path / "o"))
     commandes.principal(["decider"])
-    assert (tmp_path / "o").read_text().startswith("alerte=Décision du 2027-05-28 manquée") and (tmp_path / "o").read_text().count("\n") == 1
+    assert (tmp_path / "o").read_text().startswith("alerte_decision=Décision du 2027-05-28 : manquée") and (tmp_path / "o").read_text().count("\n") == 1

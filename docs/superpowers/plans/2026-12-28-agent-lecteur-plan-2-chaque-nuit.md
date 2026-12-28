@@ -410,3 +410,18 @@ Quatre étapes : `chercher`, `lire` (`max-parallel: 16`, `fail-fast: false`, `ti
 - GitHub peut retarder une tâche programmée de plusieurs heures. Les trois passages laissent de la marge, et la répétition mesurera les vrais retards.
 - Le mail envoyé par GitHub à l'ouverture d'un ticket dépend des réglages de Brice. La répétition le confirme.
 - Le nombre d'entreprises notées en première saison. Avec un gel le 9 avril, l'automne laisse attendre environ 460 communiqués sur 500.
+
+## Écarts décidés pendant la construction (28 décembre 2026)
+
+Un agent indépendant a relu le code : 1 défaut critique, 8 importants et 5 mineurs. Tous sont corrigés, sauf le dernier point ci-dessous. Chaque règle qui change :
+
+- **Refus simple** (page absente, texte illisible) : retenté chaque nuit. Seules deux lectures fausses écartent pour la saison.
+- **Heure de la décision :** jamais avant une recherche lancée à 6 h ou plus tard, car la SEC diffuse à cette heure les dépôts d'après 17 h 30. Les positions sortent donc vers 7 h 30.
+- **Lectures du jour J :** raccourcies pour finir à 15 h.
+- **Décision en retard :** sa saison reste ouverte jusqu'au lendemain 15 h 30, toujours avec les communiqués de la veille au plus.
+- **Communiqué qui arrête le modèle :** refusé après trois jours différents, ticket dès le premier.
+- **Symbole changé :** les positions portent celui du jour, avec un ticket.
+- **Cotation illisible :** dès 10 h, elle ne bloque plus la décision. Ticket.
+- **Plus de 10 refus ou alertes en un passage :** ticket.
+- **Cas témoin :** un petit cas inventé est gelé avec le code (`lecteur/temoin.py`) et rejoué à chaque réparation.
+- **Reste pour le plan 3 :** le juge vérifie l'âge de la dernière ligne du journal. Si GitHub ne lance plus rien, l'agent ne peut pas prévenir lui-même.

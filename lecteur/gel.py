@@ -15,7 +15,7 @@ from pathlib import Path
 
 import yaml
 
-from lecteur import Alerte, decision, extraction, registre
+from lecteur import Alerte, decision, extraction, registre, temoin
 from lecteur.cadre import cadre, saisons
 from lecteur.essais import feuille_notee, lire_tirage, mesurer_lot
 from lecteur.lecture import Lecture, rejouer
@@ -26,7 +26,7 @@ SPEC = "docs/superpowers/specs/2026-12-26-agent-lecteur-resultats-design.md"
 REGLES = ("gel/regles.yaml", "gel/entreprises.csv", "gel/modele.yaml", "llama.yaml", "contraintes.txt", SPEC)
 DOSSIER_REGLES = "consigne"
 CODE = tuple(f"lecteur/{n}.py" for n in ("__init__", "sec", "extraction", "consigne", "controle", "modele", "lecture"))
-CODE_DECISION = tuple(f"lecteur/{n}.py" for n in ("cadre", "registre", "passage", "decision"))  # ne change aucune note : pas de nouveau lot à refaire
+CODE_DECISION = tuple(f"lecteur/{n}.py" for n in ("cadre", "registre", "passage", "machine", "decision", "temoin"))  # ne change aucune note : pas de nouveau lot à refaire
 PARLE_AU_MODELE = {f"lecteur/{n}.py" for n in ("__init__", "modele", "lecture")}  # refaire les notes sans le modèle n'y suffit pas
 REGISTRE, REPARATIONS = "gel/empreintes.json", "gel/reparations.jsonl"
 ENTREPRISES_MINIMUM = 200
@@ -138,7 +138,7 @@ def geler(racine: Path, modele: str) -> None:
     config = {"nom": modele, **modeles[modele], "reglages": modeles["reglages"]}
     (racine / "gel/modele.yaml").write_text(yaml.safe_dump(config, allow_unicode=True, sort_keys=False), encoding="utf-8")
     contenu = {
-        "gele_le": gele_le, "modele": modele, "lot": lot,
+        "gele_le": gele_le, "modele": modele, "lot": lot, "temoin": temoin.jouer(regles),
         "regles": {f: _empreinte(racine / f) for f in sorted(_regles(racine))},
         "code": {f: _empreinte(racine / f) for f in CODE + CODE_DECISION},
         "essai": {f: _empreinte(racine / f) for f in _pieces(racine, lot, modele)},
@@ -213,8 +213,14 @@ def _comparer_les_relectures(archivees: list[Lecture], fichier: Path | None) -> 
             raise _refus("autre réponse ou autres réglages", x.communique.ticker)
 
 
+def _symbole_archive(d: dict, ticker: str) -> str | None:
+    return None if ticker in d["sorties"] else d["renommees"].get(ticker, ticker)
+
+
 def _recalculer_les_decisions(racine: Path) -> int:
     """Refaire chaque décision publiée depuis les lectures archivées. Les places boursières sont celles constatées ce jour-là."""
+    if temoin.jouer(yaml.safe_load((racine / "gel/regles.yaml").read_text(encoding="utf-8"))) != _registre(racine)["temoin"]:
+        raise _refus("autre comportement", "le cas témoin")
     c = cadre(racine)
     faites, publiees = registre.decisions(c), registre.lignes(c.dossier / "positions.csv")[1:]
     refaites = []
@@ -222,10 +228,10 @@ def _recalculer_les_decisions(racine: Path) -> int:
         if (d := faites.get(s.decision)) is None:
             continue
         execution = d["execution"] and date.fromisoformat(d["execution"])
-        r = decision.composer(c, s, execution, lambda x: x.communique.ticker not in d["sorties"])
+        r = decision.composer(c, s, execution, lambda x: _symbole_archive(d, x.communique.ticker))
         if r["notes"] != (registre.dossier_de(c, s) / "notes.csv").read_text(encoding="utf-8"):
             raise _refus("notes différentes", f"la décision du {s.decision}")
-        if any(r[k] != d[k] for k in ("etat", "notees", "ecartees", "sorties")):
+        if any(r[k] != d[k] for k in ("etat", "notees", "ecartees", "muettes", "sorties", "renommees")):
             raise _refus("résultat différent", f"la décision du {s.decision}")
         refaites += r["positions"]
     if refaites != publiees:

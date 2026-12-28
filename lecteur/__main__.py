@@ -10,9 +10,8 @@ import time
 from datetime import date, datetime
 from pathlib import Path
 
-from lecteur import RACINE, Alerte, Panne, decision, essais, extraction, gel, lecture, modele, modele_config, passage, reconnaissance, registre, reglages, sec
+from lecteur import RACINE, Alerte, Panne, decision, essais, extraction, gel, lecture, machine, modele, modele_config, passage, reconnaissance, registre, reglages, sec
 from lecteur.cadre import Cadre, cadre
-from lecteur.registre import Refus, ligne_lecture, ligne_refus
 
 CACHE = RACINE / "cache"
 LISTE_ESSAI = RACINE / "donnees/entreprises_essai.csv"
@@ -30,7 +29,6 @@ def _analyseur() -> argparse.ArgumentParser:
     _periode(li, obligatoire=False)
     li.add_argument("--travail", type=Path, help="lire la part d'une machine pour le passage en cours")
     li.add_argument("--machine", type=int, help="avec --travail : numéro de la part à lire")
-    li.add_argument("--secondes-max", type=float, default=float("inf"), help="avec --travail : aucune lecture ne commence après")
     li.add_argument("--modele")
     li.add_argument("--cik", type=int, nargs="+")
     li.add_argument("--ordres", type=int, nargs="+", help="lectures d'essai, une par ordre des critères ; sinon, lecture officielle")
@@ -90,26 +88,34 @@ def _passage(a: argparse.Namespace) -> None:
     a.sortie.write_text(t.en_json(), encoding="utf-8")
     if sortie := os.environ.get("GITHUB_OUTPUT"):
         with open(sortie, "a", encoding="utf-8") as f:
-            f.write(f"utile={json.dumps(t.utile)}\nmachines={json.dumps(list(range(len(t.lots))))}\n")
+            f.write(f"utile={json.dumps(t.utile)}\nmachines={json.dumps(list(range(len(t.lots))))}\nminutes={t.minutes}\nsecondes={t.secondes}\n")
     print(f"{t.trouves} nouveau(x) communiqué(s) pour {len(t.lots)} machine(s), {t.restants} en attente, {len(t.refus)} refus", *t.alertes, sep="\n")
+
+
+def _transmettre(nom: str, alerte: str | None) -> None:
+    """Le dernier essai l'emporte : une alerte absente efface celle d'un essai précédent."""
+    if sortie := os.environ.get("GITHUB_OUTPUT"):
+        with open(sortie, "a", encoding="utf-8") as f:
+            f.write(f"{nom}={(alerte or '').replace(chr(10), ' ')}\n")
 
 
 def _enregistrer(a: argparse.Namespace) -> None:
     t = passage.Travail.depuis_json(a.travail.read_text(encoding="utf-8"))
     j = passage.enregistrer(_cadre(), t, list(a.sorties.glob("*.jsonl")), _maintenant(), os.environ.get("SEC_CONTACT", ""), os.environ.get("GITHUB_SHA", ""))
     print(f"{j['lus']} lu(s), {j['refuses']} refus, {j['restants']} en attente")
+    _transmettre("alerte_passage", passage.alerte_grave(j))
 
 
 def _decider(a: argparse.Namespace) -> None:
     d = decision.decider(_cadre(), _maintenant(), os.environ.get("SEC_CONTACT", ""))
     print("aucune décision à publier" if d is None else json.dumps(d, ensure_ascii=False))
-    if d and (alerte := decision.alerte_grave(d)) and (sortie := os.environ.get("GITHUB_OUTPUT")):
-        with open(sortie, "a", encoding="utf-8") as f:
-            f.write(f"alerte={alerte}\n")
+    _transmettre("alerte_decision", decision.alerte_grave(d) if d else None)
 
 
 def _ajout_seul(a: argparse.Namespace) -> None:
-    registre.verifier_ajout_seul(RACINE, _cadre().dossier)
+    c = _cadre()
+    registre.verifier_ajout_seul(RACINE, c.dossier)
+    registre.verifier_decisions(c)
     print("rien de publié n'a changé")
 
 
@@ -145,29 +151,13 @@ def _horloge() -> float:
 
 
 def _lire_travail(a: argparse.Namespace) -> None:
-    """La part d'une machine. Chaque résultat est écrit aussitôt : une panne ne perd que ce qui n'est pas encore lu."""
     depart, contact, c = _horloge(), os.environ.get("SEC_CONTACT", ""), _cadre()
-    lot = passage.Travail.depuis_json(a.travail.read_text(encoding="utf-8")).lots[a.machine]
-    conditions = modele.conditions(c.modele)
-    a.sortie.parent.mkdir(parents=True, exist_ok=True)
-    with (
-        open(a.sortie, "w", encoding="utf-8", buffering=1) as sortie,
-        modele.Serveur(modele.obtenir(c.modele, CACHE), reglages(), modele.programme(CACHE), modele_config(c.modele).get("reflexion")) as serveur,
-    ):
-        for rang, depot in enumerate(lot):
-            if _horloge() - depart > a.secondes_max:
-                print(f"{len(lot) - rang} communiqué(s) laissé(s) au prochain passage")
-                break
-            try:
-                x = lecture.lire_officiel(depot, extraction.texte(sec.recuperer(depot.url, contact)), serveur, c.modele, conditions)
-                sortie.write('{"lecture": ' + ligne_lecture(x) + "}\n")
-                print(f"{depot.ticker} : {x.secondes} s", flush=True)
-            except Panne:
-                raise
-            except Alerte as e:
-                r = Refus(depot.cik, depot.ticker, depot.accession, depot.depose_le, str(e), isinstance(e, lecture.Ecartee))
-                sortie.write('{"refus": ' + ligne_refus(r) + "}\n")
-                print(f"refus : {e}", flush=True)
+    t = passage.Travail.depuis_json(a.travail.read_text(encoding="utf-8"))
+    chemin, programme = modele.obtenir(c.modele, CACHE), modele.programme(CACHE)
+    machine.lire_sa_part(
+        t.lots[a.machine], t.recherche.date(), a.sortie, contact, c.modele, modele.conditions(c.modele),
+        lambda: modele.Serveur(chemin, reglages(), programme, modele_config(c.modele).get("reflexion")),
+        lambda: _horloge() - depart <= t.secondes)
 
 
 def _lire(a: argparse.Namespace) -> None:

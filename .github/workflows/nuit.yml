@@ -21,8 +21,11 @@ jobs:
     outputs:
       utile: ${{ steps.passage.outputs.utile }}
       machines: ${{ steps.passage.outputs.machines }}
+      minutes: ${{ steps.passage.outputs.minutes }}
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.ref_name }} # le dernier état des archives, pas celui du déclenchement : un passage a pu attendre son tour
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
@@ -49,6 +52,8 @@ jobs:
         machine: ${{ fromJSON(needs.chercher.outputs.machines) }}
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.ref_name }} # le dernier état des archives, pas celui du déclenchement : un passage a pu attendre son tour
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
@@ -56,7 +61,8 @@ jobs:
       - uses: actions/download-artifact@v4
         with:
           name: travail
-      - run: python -m lecteur lire --travail travail.json --machine ${{ matrix.machine }} --secondes-max 13800 --sortie sortie/${{ matrix.machine }}.jsonl
+      - run: python -m lecteur lire --travail travail.json --machine ${{ matrix.machine }} --sortie sortie/${{ matrix.machine }}.jsonl
+        timeout-minutes: ${{ fromJSON(needs.chercher.outputs.minutes) }}
         env:
           SEC_CONTACT: ${{ secrets.SEC_CONTACT }}
       - uses: actions/upload-artifact@v4
@@ -75,9 +81,12 @@ jobs:
     permissions:
       contents: write
     outputs:
-      alerte: ${{ steps.publier.outputs.alerte }}
+      alerte_passage: ${{ steps.publier.outputs.alerte_passage }}
+      alerte_decision: ${{ steps.publier.outputs.alerte_decision }}
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.ref_name }} # le dernier état des archives, pas celui du déclenchement : un passage a pu attendre son tour
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
@@ -119,7 +128,7 @@ jobs:
 
   prevenir:
     needs: [chercher, lire, enregistrer]
-    if: always() && (contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled') || needs.enregistrer.outputs.alerte != '')
+    if: always() && (contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled') || needs.enregistrer.outputs.alerte_passage != '' || needs.enregistrer.outputs.alerte_decision != '')
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     permissions:
@@ -129,15 +138,19 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
-          ALERTE: ${{ needs.enregistrer.outputs.alerte }}
+          PASSAGE: ${{ needs.enregistrer.outputs.alerte_passage }}
+          DECISION: ${{ needs.enregistrer.outputs.alerte_decision }}
+          ECHEC: ${{ (contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled')) && 'Passage de nuit en échec' || '' }}
           ETAPES: "recherche : ${{ needs.chercher.result }}, lecture : ${{ needs.lire.result }}, enregistrement : ${{ needs.enregistrer.result }}"
           LIEN: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
         run: |
-          titre="${ALERTE:-Passage de nuit en échec}"
-          texte="$(printf '%s\n\nÉtapes : %s\n\nDétail : %s' "$titre" "$ETAPES" "$LIEN")"
-          numero="$(TITRE="$titre" gh issue list --state open --limit 100 --json number,title --jq '[.[] | select(.title == env.TITRE)][0].number // empty')"
-          if [ -n "$numero" ]; then
-            gh issue comment "$numero" --body "$texte"
-          else
-            gh issue create --title "$titre" --body "$texte"
-          fi
+          for titre in "$PASSAGE" "$DECISION" "$ECHEC"; do
+            [ -n "$titre" ] || continue
+            texte="$(printf '%s\n\nÉtapes : %s\n\nDétail : %s' "$titre" "$ETAPES" "$LIEN")"
+            numero="$(TITRE="$titre" gh issue list --state open --limit 100 --json number,title --jq '[.[] | select(.title == env.TITRE)][0].number // empty')"
+            if [ -n "$numero" ]; then
+              gh issue comment "$numero" --body "$texte"
+            else
+              gh issue create --title "$titre" --body "$texte"
+            fi
+          done

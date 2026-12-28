@@ -1,19 +1,19 @@
 """Les jours de décision : classement, positions, retard. Tout se recalcule depuis les lectures archivées."""
 
 import csv
-import hashlib
 import io
 import json
 from collections.abc import Callable
 from datetime import date, datetime, time
 
-from lecteur import sec
+from lecteur import Alerte, sec
 from lecteur.cadre import Cadre, Saison
 from lecteur.consigne import CRITERES
 from lecteur.lecture import Lecture
-from lecteur.registre import ajouter, decision_attendue, dossier_de, etat, lignes, verifier_le_secret
+from lecteur.registre import ajouter, decision_attendue, dossier_de, empreinte, etat, lignes, verifier_le_secret
 from lecteur.sec import NEW_YORK
 
+DIFFUSION = time(6)  # la SEC diffuse à 6 h les dépôts reçus la veille après 17 h 30
 SANS_ATTENDRE = time(10)  # dès cette heure, on décide avec ce qui est lu
 COLONNES = ("rang", "cik", "ticker", "total", *CRITERES, "accession", "depose_le", "empreinte")
 ENTETE = "date_decision,ticker,poids"
@@ -28,14 +28,17 @@ def classer(notees: dict[int, Lecture], rangs: dict[int, int]) -> list[Lecture]:
     return sorted(notees.values(), key=lambda x: (-_total(x), rangs[x.communique.cik]))
 
 
-def quand(s: Saison, maintenant: datetime, restants: int, limite: time) -> date | str:
+def quand(s: Saison, maintenant: datetime, recherche: datetime | None, restants: int, limite: time) -> date | str:
     """Jour de la clôture où la décision s'applique, « attendre » ou « manquee »."""
     local = maintenant.astimezone(NEW_YORK)
-    if local.date() < s.decision or (local.date() == s.decision and restants and local.time() < SANS_ATTENDRE):
+    if local.date() < s.decision:
         return "attendre"
+    tout_vu = recherche is not None and recherche >= datetime.combine(s.decision, DIFFUSION, NEW_YORK)
+    en_retard = tout_vu and recherche >= datetime.combine(s.decision, limite, NEW_YORK)  # un passage de plus a eu lieu : ne plus attendre
     for jour in (s.decision, s.lendemain):
         if local < datetime.combine(jour, limite, NEW_YORK):
-            return jour
+            pret = tout_vu and (not restants or en_retard or local >= datetime.combine(jour, SANS_ATTENDRE, NEW_YORK))
+            return jour if pret else "attendre"
     return "manquee"
 
 
@@ -49,47 +52,60 @@ def _notes(classement: list[Lecture]) -> str:
     return b.getvalue()
 
 
-def composer(c: Cadre, s: Saison, execution: date | None, cotee: Callable[[Lecture], bool]) -> dict:
-    """Résultat complet d'une décision, sans rien écrire. `execution` absente : décision manquée."""
+def composer(c: Cadre, s: Saison, execution: date | None, symbole: Callable[[Lecture], str | None]) -> dict:
+    """Résultat complet d'une décision, sans rien écrire. `execution` absente : décision manquée. `symbole` : celui du jour, ou rien si l'action n'est plus cotée."""
     e = etat(c, s)
     with open(c.liste, encoding="utf-8", newline="") as f:
         rangs = {int(x["cik"]): int(x["rang_taille"]) for x in csv.DictReader(f)}
     classement = classer(e.notees, rangs)
-    retenues, sorties, premiere = [], [], s == c.saisons[0]
+    retenues, sorties, renommees, premiere = [], [], {}, s == c.saisons[0]
     if execution and len(classement) >= c.minimum:
         for x in classement:
             if len(retenues) == c.nombre:
                 break
-            (retenues if cotee(x) else sorties).append(x.communique.ticker)
+            ancien, actuel = x.communique.ticker, symbole(x)
+            if actuel is None:
+                sorties.append(ancien)
+                continue
+            retenues.append(actuel)
+            if actuel != ancien:
+                renommees[ancien] = actuel
     nom = "manquee" if not execution else "positions" if retenues else "sp500" if premiere else "conservees"
     poids = [(t, 1 / c.nombre) for t in retenues] or ([("SP500", 1.0)] if premiere else [])
     jour = execution or s.lendemain
     return {
-        "etat": nom, "notees": len(e.notees), "ecartees": len(e.refus), "sorties": sorties, "notes": _notes(classement),
-        "positions": [f"{jour},{t},{p:.2f}" for t, p in poids],
+        "etat": nom, "notees": len(e.notees), "ecartees": len(e.refus), "muettes": len(rangs.keys() - e.notees.keys() - e.refus.keys()),
+        "sorties": sorties, "renommees": renommees, "notes": _notes(classement), "positions": [f"{jour},{t},{p:.2f}" for t, p in poids],
     }
 
 
-def _empreinte(texte: str) -> str:
-    return hashlib.sha256(texte.encode()).hexdigest()
-
-
-def decider(c: Cadre, maintenant: datetime, contact: str, cotee: Callable[[int, str], bool] | None = None) -> dict | None:
+def decider(c: Cadre, maintenant: datetime, contact: str, symbole: Callable[[int, str, str], str | None] | None = None) -> dict | None:
     """Publier la décision attendue, s'il y en a une et si son heure est venue. Relancer ne change rien."""
-    cotee = cotee or sec.cotee
-    jour = maintenant.astimezone(NEW_YORK).date()
-    if (s := decision_attendue(c, jour)) is None:
+    symbole = symbole or sec.symbole
+    local = maintenant.astimezone(NEW_YORK)
+    if (s := decision_attendue(c, local.date())) is None:
         return None
     journal = [json.loads(x) for x in lignes(c.dossier / "journal.jsonl")[-1:]]
-    restants = journal[0]["restants"] if journal and journal[0]["date"] == jour.isoformat() else 1  # sans recherche ce jour, on ne sait pas
-    if (moment := quand(s, maintenant, restants, c.heure_limite)) == "attendre":
+    recherche, restants = (datetime.fromisoformat(journal[0]["recherche"]), journal[0]["restants"]) if journal else (None, 0)
+    if (moment := quand(s, maintenant, recherche, restants, c.heure_limite)) == "attendre":
         return None
-    execution = None if moment == "manquee" else moment
-    r = composer(c, s, execution, lambda x: cotee(x.communique.cik, contact))
+    execution, non_verifiees = None if moment == "manquee" else moment, []
+
+    def du_jour(x: Lecture) -> str | None:
+        ticker = x.communique.ticker
+        try:
+            return symbole(x.communique.cik, ticker, contact)
+        except Alerte:
+            if local < datetime.combine(execution, SANS_ATTENDRE, NEW_YORK):
+                raise  # un autre passage suit
+            non_verifiees.append(ticker)  # une seule réponse illisible ne doit pas faire manquer toute la décision
+            return ticker
+
+    r = composer(c, s, execution, du_jour)
     ligne = {
-        "decision": s.decision.isoformat(), "execution": execution and execution.isoformat(), "publie_le": maintenant.isoformat(), "etat": r["etat"],
-        "notees": r["notees"], "ecartees": r["ecartees"], "sorties": r["sorties"], "empreinte_notes": _empreinte(r["notes"]),
-        "empreinte_positions": _empreinte("\n".join(r["positions"])),
+        "decision": s.decision.isoformat(), "execution": execution and execution.isoformat(), "publie_le": local.isoformat(),
+        **{k: r[k] for k in ("etat", "notees", "ecartees", "muettes", "sorties", "renommees")}, "non_verifiees": non_verifiees,
+        "empreinte_notes": empreinte(r["notes"]), "empreinte_positions": empreinte("\n".join(r["positions"])),
     }
     fichier = c.dossier / "positions.csv"
     verifier_le_secret(r["notes"], contact)
@@ -103,10 +119,13 @@ def decider(c: Cadre, maintenant: datetime, contact: str, cotee: Callable[[int, 
 
 def alerte_grave(d: dict) -> str | None:
     """Titre du ticket à ouvrir, si la décision n'est pas celle d'un jour normal."""
-    if d["etat"] == "positions" and d["execution"] == d["decision"]:
-        return None
-    motif = {
-        "positions": f"publiée en retard, appliquée à la clôture du {d['execution']}", "manquee": "manquée, rien n'a été publié à temps",
-        "sp500": f"en S&P 500, seulement {d['notees']} entreprises notées", "conservees": f": positions conservées, seulement {d['notees']} entreprises notées",
+    motifs = {
+        "manquee": ["manquée, rien n'a été publié à temps"], "sp500": [f"en S&P 500, seulement {d['notees']} entreprises notées"],
+        "conservees": [f"positions conservées, seulement {d['notees']} entreprises notées"], "positions": [],
     }[d["etat"]]
-    return f"Décision du {d['decision']} {motif}"
+    if d["execution"] and d["execution"] != d["decision"]:
+        motifs.append(f"publiée en retard, appliquée à la clôture du {d['execution']}")
+    motifs += [f"symbole changé, {a} devient {b}" for a, b in d["renommees"].items()]
+    if d["non_verifiees"]:
+        motifs.append(f"cotation non vérifiée pour {', '.join(d['non_verifiees'])}")
+    return f"Décision du {d['decision']} : {' ; '.join(motifs)}" if motifs else None

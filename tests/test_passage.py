@@ -52,7 +52,6 @@ def test_relancer_ne_relit_rien(tmp_path):
 
 @pytest.mark.parametrize("maintenant, bornes", [
     (ny(2027, 5, 28, 1, 17), (date(2027, 4, 9), date(2027, 5, 27))),
-    (ny(2027, 5, 29, 1, 17), (date(2027, 5, 27), date(2027, 5, 28))),
 ])
 def test_les_depots_du_jour_sont_exclus(tmp_path, maintenant, bornes):
     demandes = []
@@ -63,20 +62,42 @@ def test_les_depots_du_jour_sont_exclus(tmp_path, maintenant, bornes):
     assert demandes == [bornes]
 
 
-def test_refus_une_seule_fois_par_depot(tmp_path):
+def archiver_refus(c, refus):
+    from lecteur.registre import ligne_refus
+    ajouter(dossier_de(c, c.saisons[0]) / "refus.jsonl", [ligne_refus(r) for r in refus], CONTACT)
+
+
+def test_un_refus_simple_est_ecrit_une_fois_mais_retente_chaque_nuit(tmp_path):
     c = projet(tmp_path, 2)
     t = chercher(c, NUIT, CONTACT, refuser)
     assert [(r.cik, r.accession, r.definitif) for r in t.refus] == [(1, "X-1", False), (2, "X-2", False)] and t.lots == []
-    from lecteur.registre import ligne_refus
-    ajouter(dossier_de(c, c.saisons[0]) / "refus.jsonl", [ligne_refus(r) for r in t.refus], CONTACT)
+    archiver_refus(c, t.refus)
     assert chercher(c, NUIT, CONTACT, refuser).refus == []
+    lisible = communique(1)
+    lisible = type(lisible)(1, "T1", "X-1", ny(2027, 4, 20, 16, 5), "https://x")  # le même dépôt, enfin lisible
+    assert chercher(c, NUIT, CONTACT, lambda cik, *a: lisible if cik == 1 else refuser(cik, *a)).lots == [[lisible]]
 
 
-def test_alerte_sans_depot_connu(tmp_path):
+def test_une_alerte_sans_depot_connu_reste_en_attente(tmp_path):
     def illisible(cik, ticker, *_):
         raise Alerte(f"{ticker} : liste des dépôts illisible")
     t = chercher(projet(tmp_path, 1), NUIT, CONTACT, illisible)
-    assert t.alertes == ["T1 : liste des dépôts illisible"] and t.refus == [] and t.restants == 0
+    assert t.alertes == ["T1 : liste des dépôts illisible"] and t.refus == [] and t.restants == 1
+
+
+def test_un_communique_qui_arrete_le_modele_trois_jours_est_refuse(tmp_path):
+    from lecteur.registre import Arret, ligne_arret
+    c = projet(tmp_path, 1)
+    f = dossier_de(c, c.saisons[0]) / "arrets.jsonl"
+    d = communique(1)
+    ajouter(f, [ligne_arret(Arret(1, "T1", d.accession, date(2027, 4, j), "m")) for j in (21, 22, 22)], CONTACT)
+    assert len(chercher(c, NUIT, CONTACT, nouveaux(1)).lots) == 1
+    ajouter(f, [ligne_arret(Arret(1, "T1", d.accession, date(2027, 4, 23), "m"))], CONTACT)
+    t = chercher(c, NUIT, CONTACT, nouveaux(1))
+    assert t.lots == [] and [(r.accession, r.definitif) for r in t.refus] == [(d.accession, False)] and "trois jours" in t.refus[0].motif
+    archiver_refus(c, t.refus)
+    t = chercher(c, NUIT, CONTACT, nouveaux(1))
+    assert (t.lots, t.refus, t.restants) == ([], [], 0)
 
 
 def test_quelques_pannes_attendent_beaucoup_arretent(tmp_path):
@@ -123,12 +144,32 @@ def test_passage_utile(tmp_path, ligne, maintenant, utile):
     assert chercher(c, maintenant, CONTACT, nouveaux(0) if utile else interdit).utile is utile
 
 
-def test_decision_en_retard_sans_nouvelle_recherche_pour_l_ancienne_saison(tmp_path):
-    """Le lendemain, la recherche porte déjà sur la saison suivante, et la décision reste attendue."""
-    c = projet(tmp_path, 1)
-    ajouter(c.dossier / "journal.jsonl", [json.dumps({"date": "2027-06-01", "restants": 0})], CONTACT)
-    t = chercher(c, ny(2027, 6, 1, 7, 17), CONTACT, nouveaux(0))
-    assert t.utile and t.saison == date(2027, 8, 31)
+@pytest.mark.parametrize("maintenant, saison, bornes", [
+    (ny(2027, 5, 29, 1, 17), date(2027, 5, 28), (date(2027, 4, 9), date(2027, 5, 27))),
+    (ny(2027, 6, 1, 11, 47), date(2027, 5, 28), (date(2027, 4, 9), date(2027, 5, 27))),
+    (ny(2027, 6, 1, 15, 30), date(2027, 8, 31), (date(2027, 5, 27), date(2027, 5, 31))),  # trop tard : elle sera marquée manquée
+])
+def test_une_decision_en_retard_garde_sa_saison_ouverte(tmp_path, maintenant, saison, bornes):
+    demandes = []
+    def trouver(cik, ticker, debut, fin, contact):
+        demandes.append((debut, fin))
+        raise PasEncore("rien")
+    t = chercher(projet(tmp_path, 1), maintenant, CONTACT, trouver)
+    assert t.utile and t.saison == saison and demandes == [bornes]
+
+
+@pytest.mark.parametrize("maintenant, minutes, secondes", [
+    (NUIT, 340, 13_800),
+    (ny(2027, 5, 28, 1, 17), 340, 13_800),
+    (ny(2027, 5, 28, 11, 47), 178, 123 * 60),  # tout doit être fini à 15 h, avant l'heure limite
+    (ny(2027, 5, 28, 14, 30), 15, 0),
+    (ny(2027, 5, 28, 14, 59), 1, 0),
+    (ny(2027, 5, 28, 18, 0), 340, 13_800),
+    (ny(2027, 6, 1, 11, 47), 178, 123 * 60),
+])
+def test_les_lectures_finissent_avant_la_decision(tmp_path, maintenant, minutes, secondes):
+    t = chercher(projet(tmp_path, 1), maintenant, CONTACT, nouveaux(0))
+    assert (t.minutes, t.secondes) == (minutes, secondes)
 
 
 def test_travail_en_json(tmp_path):
@@ -145,7 +186,7 @@ def test_commande(tmp_path, monkeypatch, capsys):
     monkeypatch.setenv("GITHUB_OUTPUT", str(tmp_path / "o"))
     monkeypatch.setenv("SEC_CONTACT", CONTACT)
     assert commandes.principal(["passage", "--sortie", str(tmp_path / "t.json")]) == 0
-    assert (tmp_path / "o").read_text() == "utile=true\nmachines=[0, 1]\n"
+    assert (tmp_path / "o").read_text() == "utile=true\nmachines=[0, 1]\nminutes=340\nsecondes=13800\n"
     assert len(Travail.depuis_json((tmp_path / "t.json").read_text()).lots) == 2
     assert "exemple" not in capsys.readouterr().out
 

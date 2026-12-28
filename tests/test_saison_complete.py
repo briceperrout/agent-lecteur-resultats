@@ -5,17 +5,17 @@ from datetime import date, datetime, timedelta, timezone
 
 import pytest
 
-from lecteur import Panne, modele
+from lecteur import Alerte, Panne, modele
 from lecteur.decision import decider
 from lecteur.passage import chercher, enregistrer
-from lecteur.registre import decisions, dossier_de, etat, lignes
+from lecteur.registre import decisions, dossier_de, etat, lignes, verifier_decisions
 from lecteur.sec import NEW_YORK, PasEncore
 from tests.saison import CONDITIONS, CONTACT, communique, lue, projet
 
 PASSAGES = [(5, 17), (11, 17), (15, 47)]  # temps universel, comme dans nuit.yml
 
 
-@pytest.mark.parametrize("graine", range(5))
+@pytest.mark.parametrize("graine", range(12))
 def test_saison_complete(tmp_path, monkeypatch, graine):
     monkeypatch.setattr(modele, "conditions", lambda nom: CONDITIONS)
     alea, c = random.Random(graine), projet(tmp_path, 400)
@@ -30,16 +30,24 @@ def test_saison_complete(tmp_path, monkeypatch, graine):
     def trouver(cik, ticker, debut, fin, contact):
         if alea.random() < 0.01:
             raise Panne("SEC")
-        if visibles := [j for j in depots[cik] if debut < j <= fin]:
-            return communique(cik, max(visibles).isoformat())
+        # Déposés à 16 h 05, ou à 19 h pour une entreprise sur six : la SEC ne les diffuse alors que le lendemain à 6 h.
+        if visibles := [j for j in depots[cik] if debut < j <= fin and (cik % 6 or instant[0] >= datetime(j.year, j.month, j.day, 6, tzinfo=NEW_YORK) + timedelta(1))]:
+            d = communique(cik, max(visibles).isoformat())
+            if alea.random() < 0.03:  # page illisible cette fois-ci
+                a = Alerte(f"T{cik} : illisible")
+                a.accession, a.depose_le = d.accession, d.depose_le
+                raise a
+            return d
         raise PasEncore("rien")
 
-    archives, jour, positions_a = {}, date(2027, 4, 9), None
+    archives, jour, positions_a, instant, libre = {}, date(2027, 4, 9), None, [None], datetime(2027, 4, 9, tzinfo=NEW_YORK)
     while jour <= date(2027, 6, 2):
         for heure in PASSAGES:
             if alea.random() < 0.15:  # GitHub saute un passage
                 continue
             maintenant = datetime(jour.year, jour.month, jour.day, *heure, tzinfo=timezone.utc).astimezone(NEW_YORK)
+            maintenant = max(maintenant, libre)  # si le passage précédent n'est pas fini, celui-ci attend son tour
+            instant[0] = maintenant
             t = chercher(c, maintenant, CONTACT, trouver)
             if not t.utile:
                 continue
@@ -49,9 +57,11 @@ def test_saison_complete(tmp_path, monkeypatch, graine):
                 f = tmp_path / f"s{k}.jsonl"
                 f.write_text("".join('{"lecture": ' + lue(d.cik, d.depose_le.date().isoformat(), note[d.cik, d.depose_le.date()]).en_ligne() + "}\n" for d in lus))
                 sorties.append(f)
-            fin = maintenant + timedelta(hours=4 if t.lots else 0.2)
+            duree = min(4, t.minutes / 60) if t.lots else 0.2
+            fin = maintenant + timedelta(hours=duree + (alea.randrange(1, 14) if alea.random() < 0.05 and maintenant.date() != s.decision else 0))
             enregistrer(c, t, sorties, fin, CONTACT, "x")
-            if d := decider(c, fin, CONTACT, lambda cik, contact: True):
+            libre = fin
+            if d := decider(c, fin, CONTACT, lambda cik, ticker, contact: ticker):
                 positions_a = fin, d
             for chemin in c.dossier.rglob("*"):  # rien de publié ne change
                 if chemin.is_file():
@@ -67,7 +77,9 @@ def test_saison_complete(tmp_path, monkeypatch, graine):
     attendus = {i: max(j for j in js if j <= s.fin_incluse) for i, js in depots.items() if any(s.debut_exclu < j <= s.fin_incluse for j in js)}
     e = etat(c, s)
     assert {i: x.communique.depose_le.date() for i, x in e.notees.items()} == {i: j for i, j in attendus.items() if i in e.notees}
-    assert len(attendus) - len(e.notees) <= 3  # au pire, quelques pannes le matin même
+    absentes = attendus.keys() - e.notees.keys()
+    assert len(absentes) <= 4  # au pire, ce qui était illisible le matin même
+    verifier_decisions(c)
     numeros = [json.loads(x)["communique"]["accession"] for x in lignes(dossier_de(c, s) / "lectures.jsonl")]
     assert len(numeros) == len(set(numeros))
     meilleurs = sorted(attendus.keys() & e.notees.keys(), key=lambda i: (-note[i, attendus[i]], i))[:10]

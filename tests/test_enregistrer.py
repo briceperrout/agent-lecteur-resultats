@@ -6,8 +6,8 @@ import pytest
 from lecteur import Alerte
 from lecteur import __main__ as commandes
 from lecteur import modele
-from lecteur.passage import Travail, enregistrer
-from lecteur.registre import Refus, etat, ligne_lecture, ligne_refus, lignes
+from lecteur.passage import Travail, alerte_grave, enregistrer
+from lecteur.registre import Arret, Refus, etat, ligne_arret, ligne_lecture, ligne_refus, lignes
 from tests.saison import CONDITIONS, CONTACT, NUIT, communique, lue, projet
 
 
@@ -22,12 +22,12 @@ def c(tmp_path):
 
 
 def travail(c, *lots, refus=(), restants=0, alertes=()):
-    return Travail(c.saisons[0].decision, [[communique(i) for i in lot] for lot in lots], sum(map(len, lots)), restants, list(refus), list(alertes), True)
+    return Travail(NUIT, c.saisons[0].decision, [[communique(i) for i in lot] for lot in lots], sum(map(len, lots)), restants, list(refus), list(alertes), True)
 
 
 def sortie(tmp_path, numero, *resultats, brut=""):
     f = tmp_path / f"{numero}.jsonl"
-    f.write_text("".join(('{"refus": ' + ligne_refus(x) if isinstance(x, Refus) else '{"lecture": ' + ligne_lecture(x)) + "}\n" for x in resultats) + brut)
+    f.write_text("".join(('{"refus": ' + ligne_refus(x) if isinstance(x, Refus) else '{"arret": ' + ligne_arret(x) if isinstance(x, Arret) else '{"lecture": ' + ligne_lecture(x)) + "}\n" for x in resultats) + brut)
     return f
 
 
@@ -43,8 +43,8 @@ def contenu(c):
 def test_une_nuit_normale(c, tmp_path):
     t = travail(c, [1, 2], [3], refus=[refus_de(8, False)], restants=2, alertes=["a"])
     j = enregistrer(c, t, [sortie(tmp_path, 0, lue(1), refus_de(2)), sortie(tmp_path, 1, lue(3))], NUIT, CONTACT, "abc")
-    assert j == {"date": "2027-04-21", "heure": NUIT.isoformat(), "saison": "2027-05-28", "trouves": 3, "lus": 2, "refuses": 2, "restants": 2,
-                 "alertes": ["a"], "version": "abc"}
+    assert j == {"date": "2027-04-21", "recherche": NUIT.isoformat(), "fin": NUIT.isoformat(), "saison": "2027-05-28", "trouves": 3, "lus": 2,
+                 "refuses": 2, "arrets": [], "restants": 2, "alertes": ["a"], "version": "abc"}
     assert [json.loads(x) for x in lignes(c.dossier / "journal.jsonl")] == [j]
     e = etat(c, c.saisons[0])
     assert set(e.notees) == {1, 3} and set(e.refus) == {2, 8} and e.definitifs == {2}
@@ -118,3 +118,32 @@ def test_une_saison_decidee_ne_recoit_plus_rien(c, tmp_path):
     ajouter(c.dossier / "decisions.jsonl", [json.dumps({"decision": "2027-05-28"})], CONTACT)
     j = enregistrer(c, travail(c, [1]), [sortie(tmp_path, 0, lue(1))], NUIT, CONTACT, "abc")
     assert "saison déjà décidée" in j["alertes"][0] and (j["lus"], j["restants"]) == (0, 0) and etat(c, c.saisons[0]).notees == {}
+
+
+def test_un_passage_fini_apres_minuit_garde_le_jour_de_sa_recherche(c):
+    from datetime import timedelta
+    j = enregistrer(c, travail(c), [], NUIT + timedelta(days=1), CONTACT, "abc")
+    assert (j["date"], j["fin"][:10]) == ("2027-04-21", "2027-04-22")
+
+
+def test_arrets_du_modele(c, tmp_path):
+    d = communique(2)
+    a = Arret(2, "T2", d.accession, NUIT.date(), "serveur arrêté")
+    j = enregistrer(c, travail(c, [1, 2]), [sortie(tmp_path, 0, lue(1), a)], NUIT, CONTACT, "abc")
+    assert (j["lus"], j["restants"], j["arrets"]) == (1, 1, ["T2"]) and etat(c, c.saisons[0]).arrets == {d.accession: {NUIT.date()}}
+    assert alerte_grave(j) == "Le modèle s'arrête sur un communiqué : T2"
+    enregistrer(c, travail(c, [1, 2]), [sortie(tmp_path, 0, a)], NUIT, CONTACT, "abc")
+    assert len(lignes(c.dossier / "saisons/2027-05-28/arrets.jsonl")) == 1  # un seul par jour
+
+
+@pytest.mark.parametrize("alertes, refuses, anormal", [(0, 0, False), (5, 5, False), (11, 0, True), (0, 11, True), (6, 5, True)])
+def test_une_recherche_anormale_ouvre_un_ticket(alertes, refuses, anormal):
+    a = alerte_grave({"alertes": ["a"] * alertes, "refuses": refuses, "arrets": []})
+    assert (a is not None and "anormale" in a) is anormal
+
+
+def test_un_refus_simple_puis_une_lecture_du_meme_depot(c, tmp_path):
+    enregistrer(c, travail(c, [1]), [sortie(tmp_path, 0, refus_de(1, False))], NUIT, CONTACT, "abc")
+    enregistrer(c, travail(c, [1]), [sortie(tmp_path, 0, lue(1))], NUIT, CONTACT, "abc")
+    e = etat(c, c.saisons[0])
+    assert set(e.notees) == {1} and e.refus == {}

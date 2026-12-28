@@ -30,6 +30,12 @@ def lue(cik, jour="2027-04-20", total=1.0, ticker=None, conditions=CONDITIONS, e
     return Lecture(communique(cik, jour, ticker), "gemma", 0, "e" * 64, False, 10, conditions, "q" * 64, notes, total, "[]", [{3: 1.0}] * 5, 60.0)
 
 
+def journal(c, recherche, restants=0):
+    from lecteur.registre import ajouter
+    ligne = {"date": recherche.date().isoformat(), "recherche": recherche.isoformat(), "restants": restants}
+    ajouter(c.dossier / "journal.jsonl", [json.dumps(ligne)], CONTACT)
+
+
 def projet(racine: Path, nombre=500, gele_le="2027-04-09T16:00:00+00:00"):
     (racine / "gel").mkdir(exist_ok=True)
     (racine / "gel/regles.yaml").write_text((RACINE / "gel/regles.yaml").read_text())

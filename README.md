@@ -36,9 +36,9 @@ Une fois les règles gelées, `python -m lecteur verifier` signale tout changeme
 | `decisions.jsonl` | une ligne par décision : heure de publication, état, nombre d'entreprises notées |
 | `journal.jsonl` | une ligne par passage |
 | `saisons/<décision>/notes.csv` | toutes les entreprises notées, classées |
-| `saisons/<décision>/lectures.jsonl`, `refus.jsonl` | chaque lecture avec ses citations, chaque refus avec son motif |
+| `saisons/<décision>/lectures.jsonl`, `refus.jsonl`, `arrets.jsonl` | chaque lecture avec ses citations, chaque refus avec son motif, chaque arrêt du modèle |
 
-Une ligne publiée ne change jamais : chaque passage le vérifie. Un problème grave ouvre un ticket. Tout est sans effet si on relance un passage, sauf une ligne de plus dans le journal.
+Une ligne publiée ne change jamais : chaque passage compare les archives au dernier commit, et chaque décision à l'empreinte inscrite ce jour-là. Un problème grave ouvre un ticket. Tout est sans effet si on relance un passage, sauf une ligne de plus dans le journal.
 
 ## Tests
 

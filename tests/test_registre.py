@@ -71,3 +71,28 @@ def test_un_separateur_rare_dans_une_citation_ne_coupe_pas_la_ligne(saison_avec)
     x = lue(7)
     x = replace(x, notes=[replace(n, citation="Orders\u2028rose\x85 22 percent compared") for n in x.notes])
     assert saison_avec(x).notees[7] == x
+
+
+def test_un_depot_refuse_puis_enfin_lu(saison_avec):
+    r = refusee(7, "2027-04-20", False)
+    e = saison_avec(r)
+    assert e.connus == set() and e.refuses == {(r.accession, "motif")}
+    assert saison_avec(lue(7, "2027-04-20", 3.0)).notees[7].total == 3  # même dépôt : la lecture l'emporte
+
+
+def test_une_decision_publiee_reste_verifiable(tmp_path):
+    from lecteur.decision import decider
+    from lecteur.registre import dossier_de, ligne_lecture, verifier_decisions
+    from tests.saison import journal, ny
+    c = projet(tmp_path)
+    s = c.saisons[0]
+    ajouter(dossier_de(c, s) / "lectures.jsonl", [ligne_lecture(lue(i, "2027-05-20", 9 - i / 100)) for i in range(1, 301)], CONTACT)
+    journal(c, ny(2027, 5, 28, 7, 17))
+    decider(c, ny(2027, 5, 28, 8), CONTACT, lambda cik, ticker, contact: ticker)
+    verifier_decisions(c)
+    for f, ancien, nouveau in ((dossier_de(c, s) / "notes.csv", "8.98", "8.97"), (c.dossier / "positions.csv", "T2,", "T12,")):
+        avant = f.read_text()
+        f.write_text(avant.replace(ancien, nouveau, 1))
+        with pytest.raises(Alerte, match="2027-05-28"):
+            verifier_decisions(c)
+        f.write_text(avant)

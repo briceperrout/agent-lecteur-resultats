@@ -8,8 +8,8 @@ from lecteur import Alerte, Panne, modele, sec
 from lecteur import __main__ as commandes
 from lecteur.lecture import Ecartee
 from lecteur.passage import Travail
-from lecteur.registre import refus_depuis
-from tests.saison import CONTACT, communique, lue, projet
+from lecteur.registre import arret_depuis, refus_depuis
+from tests.saison import CONTACT, NUIT, communique, lue, projet
 
 HTML = ("<p>Vantel results</p>" + "<p>mot mot mot</p>" * 100).encode()
 
@@ -17,8 +17,6 @@ HTML = ("<p>Vantel results</p>" + "<p>mot mot mot</p>" * 100).encode()
 @pytest.fixture
 def machine(tmp_path, monkeypatch):
     c = projet(tmp_path)
-    t = Travail(c.saisons[0].decision, [[communique(i) for i in range(1, 5)], [communique(9)]], 5, 0, [], [], True)
-    (tmp_path / "t.json").write_text(t.en_json())
     f = tmp_path / "m.gguf"
     f.write_text("normal")
     monkeypatch.setenv("SEC_CONTACT", CONTACT)
@@ -31,6 +29,8 @@ def machine(tmp_path, monkeypatch):
     monkeypatch.setattr(commandes, "_horloge", lambda: next(heures))
 
     def lancer(suite, numero=0, secondes=10**6):
+        t = Travail(NUIT, c.saisons[0].decision, [[communique(i) for i in range(1, 5)], [communique(9)]], 5, 0, [], [], True, 340, secondes)
+        (tmp_path / "t.json").write_text(t.en_json())
         suite = iter(suite)
 
         def lire_officiel(depot, texte, serveur, nom, conditions):
@@ -42,7 +42,7 @@ def machine(tmp_path, monkeypatch):
         monkeypatch.setattr(commandes.lecture, "lire_officiel", lire_officiel)
         sortie = tmp_path / f"s/{numero}.jsonl"
         try:
-            code = commandes.principal(["lire", "--travail", str(tmp_path / "t.json"), "--machine", str(numero), "--secondes-max", str(secondes), "--sortie", str(sortie)])
+            code = commandes.principal(["lire", "--travail", str(tmp_path / "t.json"), "--machine", str(numero), "--sortie", str(sortie)])
         except Panne:
             code = 1
         return code, [json.loads(x) for x in sortie.read_text().split("\n") if x]
@@ -74,9 +74,36 @@ def test_texte_trop_court(machine, monkeypatch):
     assert code == 0 and r[0]["refus"]["definitif"] is False and "trop court" in r[0]["refus"]["motif"]
 
 
-def test_une_panne_garde_ce_qui_est_lu(machine):
-    code, r = machine([lue(1), Panne("serveur arrêté")])
-    assert code == 1 and len(r) == 1
+def test_le_modele_redemarre_apres_un_communique_qui_l_arrete(machine):
+    code, r = machine([lue(1), Panne("serveur arrêté"), lue(3), lue(4)])
+    assert code == 0 and [list(x)[0] for x in r] == ["lecture", "arret", "lecture", "lecture"]
+    a = arret_depuis(json.dumps(r[1]["arret"]))
+    assert (a.cik, a.accession, a.jour, a.motif) == (2, "2-2027-04-20", NUIT.date(), "serveur arrêté")
+
+
+def test_un_modele_qui_ne_redemarre_pas_garde_ce_qui_est_lu(machine, tmp_path, monkeypatch):
+    f = tmp_path / "m.gguf"
+
+    def casser(*a):
+        f.write_text("refuse de démarrer")
+        return Panne("serveur arrêté")
+
+    class Suite(list):
+        def __iter__(self):
+            yield lue(1)
+            yield casser()
+    code, r = machine(Suite())
+    assert code == 1 and [list(x)[0] for x in r] == ["lecture", "arret"]
+
+
+def test_une_page_de_la_sec_en_panne_attend_le_prochain_passage(machine, monkeypatch):
+    def recuperer(url, contact):
+        if "/2/" in url:
+            raise Panne("page absente")
+        return HTML
+    monkeypatch.setattr(sec, "recuperer", recuperer)
+    code, r = machine([lue(1), lue(3), lue(4)])
+    assert code == 0 and [x["lecture"]["communique"]["cik"] for x in r] == [1, 3, 4]
 
 
 def test_gel_non_respecte(machine, monkeypatch):

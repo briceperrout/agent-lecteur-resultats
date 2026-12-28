@@ -172,11 +172,10 @@ def test_vrai_entete():
 
 
 def test_page_absente_ou_refus_passager(reseau):
-    """Une page qui n'existe pas concerne une entreprise. Un refus de la SEC concerne toute l'exécution."""
+    """Dans les deux cas, la même demande peut réussir plus tard."""
     reseau[1].extend([Reponse(404)])
-    with pytest.raises(Alerte) as e:
+    with pytest.raises(Panne, match="page absente"):
         sec.recuperer("https://www.sec.gov/x", CONTACT)
-    assert not isinstance(e.value, Panne)
     reseau[1].extend([Reponse(403)])
     with pytest.raises(Panne):
         sec.recuperer("https://www.sec.gov/x", CONTACT)
@@ -225,3 +224,11 @@ def test_un_refus_porte_le_numero_du_dernier_depot():
         sec.dernier_communique(1, "T", date(2026, 8, 30), date(2026, 11, 29), CONTACT, faux_site(s, e, {}))
     assert not isinstance(a.value, sec.PasEncore)
     assert (a.value.accession, a.value.depose_le) == ("0-26-2", datetime(2026, 11, 5, 16, 15, tzinfo=NY))
+
+
+def test_une_page_absente_est_une_panne_passagere(monkeypatch):
+    """Vu une seule fois, un 404 ne doit pas écarter l'entreprise : la page peut revenir."""
+    monkeypatch.setattr(sec.requests, "get", lambda *a, **k: type("R", (), {"status_code": 404})())
+    monkeypatch.setattr(sec.time, "sleep", lambda s: None)
+    with pytest.raises(Panne, match="page absente"):
+        sec.recuperer("https://x", CONTACT)

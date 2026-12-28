@@ -64,7 +64,7 @@ def recuperer(url: str, contact: str) -> bytes:
         if r.status_code == 200:
             return r.content
         if r.status_code == 404:
-            raise Alerte(f"page absente à la SEC : {url}")
+            raise Panne(f"page absente à la SEC : {url}")  # la SEC la cite ou la citera : elle peut revenir
         motif = f"code {r.status_code}"
         if r.status_code != 429 and r.status_code < 500:
             break
@@ -147,10 +147,13 @@ def dernier_communique(
     raise alerte
 
 
-def cotee(cik: int, contact: str, lire: Callable[[str, str], bytes] = recuperer) -> bool:
-    """Vrai si la SEC indique encore une place boursière. Le formulaire 25 ne suffit pas : il sert aussi pour de simples obligations."""
+def symbole(cik: int, ticker: str, contact: str, lire: Callable[[str, str], bytes] = recuperer) -> str | None:
+    """Symbole du jour, ou rien si l'action n'est plus cotée. Le formulaire 25 ne prouve rien : il sert aussi pour de simples obligations."""
     try:
-        places = json.loads(lire(f"https://data.sec.gov/submissions/CIK{cik:010d}.json", contact))["exchanges"]
-    except (ValueError, KeyError):
-        raise Alerte(f"place boursière illisible pour l'entreprise {cik}") from None
-    return any(places)
+        d = json.loads(lire(f"https://data.sec.gov/submissions/CIK{cik:010d}.json", contact))
+        cotes = [t for t, place in zip(d["tickers"], d["exchanges"], strict=True) if t and place]
+    except (ValueError, KeyError, TypeError):
+        raise Alerte(f"place boursière illisible pour {ticker}") from None
+    if not cotes:
+        return None
+    return ticker if ticker.replace(".", "-") in {t.replace(".", "-") for t in cotes} else cotes[0]

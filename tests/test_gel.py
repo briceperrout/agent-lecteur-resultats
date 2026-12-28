@@ -242,11 +242,12 @@ def decider(projet, n=300, sortie=None):
     from lecteur.cadre import cadre
     from lecteur.decision import decider as publier
     from lecteur.registre import ajouter, dossier_de, ligne_lecture
-    from tests.saison import CONTACT, lue, ny
+    from tests.saison import CONTACT, journal, lue, ny
     c = cadre(projet)
     s = c.saisons[0]
     ajouter(dossier_de(c, s) / "lectures.jsonl", [ligne_lecture(lue(i, "2027-05-20", 9 - i / 100)) for i in range(1, n + 1)], CONTACT)
-    return publier(c, ny(2027, 5, 28, 11), CONTACT, lambda cik, contact: cik != sortie)
+    journal(c, ny(2027, 5, 28, 7, 17))
+    return publier(c, ny(2027, 5, 28, 11), CONTACT, lambda cik, ticker, contact: {sortie: None, 5: "NEUF"}.get(cik, ticker))
 
 
 @pytest.fixture
@@ -257,7 +258,7 @@ def gele(projet):
     return projet
 
 
-@pytest.mark.parametrize("fichier", ["lecteur/cadre.py", "lecteur/registre.py", "lecteur/passage.py", "lecteur/decision.py"])
+@pytest.mark.parametrize("fichier", ["lecteur/cadre.py", "lecteur/registre.py", "lecteur/passage.py", "lecteur/machine.py", "lecteur/decision.py", "lecteur/temoin.py"])
 def test_le_code_de_decision_est_gele(gele, fichier):
     changer(gele / fichier)
     assert gel.verifier(gele) == [f"code modifié sans réparation : {fichier}"]
@@ -315,3 +316,15 @@ def test_gel_refuse_douze_decisions_sans_lendemain(projet):
     f.write_text(f.read_text().replace("2029-12-03, 2030-03-01]", "2029-12-03]"))
     with pytest.raises(Alerte, match="lendemain"):
         gel.geler(projet, "gemma")
+
+
+@pytest.mark.parametrize("module, nom, faux", [
+    ("decision", "classer", lambda notees, rangs: sorted(notees.values(), key=lambda x: x.total)),
+    ("decision", "SANS_ATTENDRE", __import__("datetime").time(8)),
+    ("passage", "PAR_MACHINE", 1),
+])
+def test_avant_la_premiere_decision_le_cas_temoin_garde_le_comportement(gele, monkeypatch, module, nom, faux):
+    monkeypatch.setattr(__import__(f"lecteur.{module}", fromlist=["x"]), nom, faux)
+    changer(gele / f"lecteur/{module}.py")
+    with pytest.raises(Alerte, match="cas témoin.*nouvelle stratégie"):
+        reparer(gele, [f"lecteur/{module}.py"], interdit, interdit)

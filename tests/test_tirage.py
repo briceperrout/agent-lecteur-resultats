@@ -77,7 +77,7 @@ def test_la_repetition_est_exclue_des_lots_suivants(tmp_path):
 
 def test_le_fichier_de_repetition_est_bien_celui_du_tirage():
     import yaml
-    from lecteur import RACINE
+    from lecteur.modele import RACINE
     from lecteur.sec import entreprises
     lots = set().union(*({x.communique.cik for x in essais.lire_tirage(RACINE / f"essais/lot-{n}/tirage.csv")} for n in (1, 2, 3)))
     attendu = essais.tirer_repetition(entreprises(RACINE / "donnees/entreprises_essai.csv"), lots | essais.VUS_AVANT)
