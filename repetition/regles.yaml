@@ -1,8 +1,8 @@
-# Répétition générale, validée par Brice le 28 décembre 2026. Elle ne compte pas : elle montre si tout tourne seul.
+# Essai de la chaîne complète, sur la branche lancer/nuit seulement. Ne compte pas.
 modele: gemma
-depuis: 2027-01-10
-decisions: [2027-02-26]
-lendemains: [2027-03-01]
-portefeuille: {nombre: 10}
-minimum_notees: 90
+depuis: 2026-08-30
+decisions: [2026-12-28]
+lendemains: [2026-12-29]
+portefeuille: {nombre: 2}
+minimum_notees: 2
 decision_manquee: {heure_limite: "15:30"}
