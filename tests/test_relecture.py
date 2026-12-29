@@ -55,12 +55,13 @@ def test_consigne_et_format():
     q, g = consigne(NOTES, d), grammaire(d)
     assert f"(1) {SLOGAN}\n(2) Orders increased" in q and "First grade: 4 " in q and "Reason: Demand is strong." in q
     assert "[previsions]" not in q and "{questions}" not in q and "First answer: nothing found" in q
-    assert '"[demande] " motif " -> passage " ("0" | "1" | "2" | "3") "\\n"' in g and '"[mauvaises_nouvelles] " motif " -> passage " ("0" | "1") " grade " [1-5] "\\n"' in g
+    assert '"[demande] passage 1 states: " motif ". Proof: " ("yes -> passage 1" | "no -> passage " ("0" | "2" | "3")) "\\n"' in g
+    assert '"[mauvaises_nouvelles] best passage states: " motif " -> passage " ("0" | "1") " grade " [1-5] "\\n"' in g
 
 
 def test_appliquer():
     d = choix(NOTES, TEXTE)
-    r = "[demande] orders up 22% -> passage 2\n[benefice] net income up -> passage 1\n[mauvaises_nouvelles] a small charge -> passage 1 grade 2\n"
+    r = "[demande] passage 1 states: orders up 22%. Proof: no -> passage 2\n[benefice] passage 1 states: net income up. Proof: yes -> passage 1\n[mauvaises_nouvelles] best passage states: a small charge -> passage 1 grade 2\n"
     n = {x.critere: x for x in appliquer(NOTES, d, r, [{2: 0.6, 1: 0.2, 3: 0.2}])}
     assert n["demande"] == Note("demande", 1, 0.8, "Orders increased 22 percent compared with last year.", "Demand is strong.", True)
     assert n["benefice"] == NOTES[2] and n["previsions"] == NOTES[0]
@@ -70,16 +71,16 @@ def test_appliquer():
 
 def test_aucune_preuve_devient_non_dit():
     d = choix(NOTES, TEXTE)
-    r = "[demande] only a slogan -> passage 0\n[benefice] net income up -> passage 1\n[mauvaises_nouvelles] nothing real -> passage 0 grade 3\n"
+    r = "[demande] passage 1 states: only a slogan. Proof: no -> passage 0\n[benefice] passage 1 states: net income up. Proof: yes -> passage 1\n[mauvaises_nouvelles] best passage states: nothing real -> passage 0 grade 3\n"
     n = {x.critere: x for x in appliquer(NOTES, d, r, [{3: 1.0}])}
     assert (n["demande"].note, n["demande"].esperance, n["demande"].citation) == (0, 0.0, "NON DIT") and n["mauvaises_nouvelles"].citation == "NON DIT"
 
 
 @pytest.mark.parametrize("reponse, probabilites", [
-    ("[demande] x y z -> passage 2\n", []),
-    ("[benefice] net income -> passage 1\n[demande] orders -> passage 1\n[mauvaises_nouvelles] charge -> passage 1 grade 2\n", [{2: 1.0}]),
-    ("[demande] orders -> passage 9\n[benefice] net income -> passage 1\n[mauvaises_nouvelles] charge -> passage 1 grade 2\n", [{2: 1.0}]),
-    ("[demande] orders -> passage 1\n[benefice] net income -> passage 1\n[mauvaises_nouvelles] charge -> passage 1 grade 2\n", []),
+    ("[demande] passage 1 states: x y z. Proof: no -> passage 2\n", []),
+    ("[benefice] passage 1 states: net income. Proof: yes -> passage 1\n[demande] passage 1 states: orders. Proof: yes -> passage 1\n[mauvaises_nouvelles] best passage states: charge -> passage 1 grade 2\n", [{2: 1.0}]),
+    ("[demande] passage 1 states: orders. Proof: no -> passage 9\n[benefice] passage 1 states: net income. Proof: yes -> passage 1\n[mauvaises_nouvelles] best passage states: charge -> passage 1 grade 2\n", [{2: 1.0}]),
+    ("[demande] passage 1 states: orders. Proof: yes -> passage 1\n[benefice] passage 1 states: net income. Proof: yes -> passage 1\n[mauvaises_nouvelles] best passage states: charge -> passage 1 grade 2\n", []),
 ])
 def test_reponse_inutilisable(reponse, probabilites):
     with pytest.raises(Alerte, match="relecture"):
@@ -96,7 +97,7 @@ class Serveur:
 
 
 def test_relire():
-    s = Serveur("[demande] orders up -> passage 2\n[benefice] net income up -> passage 1\n[mauvaises_nouvelles] charge -> passage 1 grade 2\n", [{2: 1.0}])
+    s = Serveur("[demande] passage 1 states: orders up. Proof: no -> passage 2\n[benefice] passage 1 states: net income up. Proof: yes -> passage 1\n[mauvaises_nouvelles] best passage states: charge -> passage 1 grade 2\n", [{2: 1.0}])
     notes, r = relire(NOTES, TEXTE, s)
     assert [n.note for n in notes] == [0, 1, 1, -1] and r is s.reponse and s.demandes[0][2] == " grade "
     muet = Serveur("", [])
@@ -116,7 +117,7 @@ def test_relire_une_lecture_archivee():
     from lecteur.lecture import Lecture
     notes = [*NOTES, Note("marges", 0, 0.0, "NON DIT", "rien", True)]
     x = Lecture(C, "gemma", 0, "e", False, len(TEXTE), "c", "q", notes, 1.9, "", [], 1.0)
-    s = Serveur("[demande] slogans only -> passage 0\n[benefice] net income up -> passage 1\n[mauvaises_nouvelles] charge -> passage 1 grade 2\n", [{2: 1.0}])
+    s = Serveur("[demande] passage 1 states: slogans only. Proof: no -> passage 0\n[benefice] passage 1 states: net income up. Proof: yes -> passage 1\n[mauvaises_nouvelles] best passage states: charge -> passage 1 grade 2\n", [{2: 1.0}])
     d = relire_lecture(x, TEXTE, s)
     assert d["total"] == pytest.approx(0.1) and d["total_avant"] == 1.9 and d["secondes"] == 3.0
     assert d["ecartes"] == {"previsions": [], "demande": [SLOGAN, "Orders increased 22 percent compared with last year.", "Backlog reached $4 billion, up 9% this quarter."], "marges": []}

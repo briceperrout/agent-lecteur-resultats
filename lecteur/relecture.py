@@ -13,7 +13,7 @@ from lecteur.reperes import candidats, raccourcir
 
 MARQUE = " grade "  # précède la note dans la réponse
 MOTIF_MAX = 160  # caractères
-LIGNE = re.compile(r"\[(\w+)\] (.*?) -> passage (\d+)(?: grade ([1-5]))?")
+LIGNE = re.compile(r"\[(\w+)\] (?:passage 1|best passage) states: (.*?)(?:\. Proof: (?:yes|no))? -> passage (\d+)(?: grade ([1-5]))?")
 
 
 @dataclass(frozen=True)
@@ -47,11 +47,21 @@ def consigne(notes: list[Note], demandes: list[Choix]) -> str:
     return (RACINE / "consigne/relecture.txt").read_text(encoding="utf-8").strip().replace("{questions}", "\n\n".join(blocs))
 
 
+def _choix_de(numeros: range | list[int]) -> str:
+    return "(" + " | ".join(f'"{i}"' for i in numeros) + ")"
+
+
 def grammaire(demandes: list[Choix]) -> str:
-    lignes = " ".join(
-        f'"[{d.critere}] " motif " -> passage " ({" | ".join(chr(34) + str(i) + chr(34) for i in range(len(d.passages) + 1))})'
-        + (f' "{MARQUE}" [1-5]' if d.note_demandee else "") + ' "\\n"' for d in demandes)
-    return f"root ::= {lignes}\nmotif ::= [^\\n>]{{5,{MOTIF_MAX}}}\n"
+    """Un passage déjà jugé probant ne peut pas être échangé : seule une réponse « no » ouvre le choix."""
+    lignes = []
+    for d in demandes:
+        n = len(d.passages)
+        if d.note_demandee:
+            lignes.append(f'"[{d.critere}] best passage states: " motif " -> passage " {_choix_de(range(n + 1))} "{MARQUE}" [1-5] "\\n"')
+        else:
+            autres = _choix_de([0, *range(2, n + 1)])
+            lignes.append(f'"[{d.critere}] passage 1 states: " motif ". Proof: " ("yes -> passage 1" | "no -> passage " {autres}) "\\n"')
+    return f"root ::= {' '.join(lignes)}\nmotif ::= [^\\n>]{{5,{MOTIF_MAX}}}\n"
 
 
 def relire(notes: list[Note], texte: str, serveur) -> tuple[list[Note], Reponse | None]:
