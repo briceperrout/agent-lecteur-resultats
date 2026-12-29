@@ -8,7 +8,7 @@ import csv
 import io
 import random
 from collections.abc import Callable
-from dataclasses import asdict, dataclass
+from dataclasses import dataclass
 from datetime import date, datetime
 from itertools import combinations
 from pathlib import Path
@@ -17,12 +17,10 @@ from statistics import mean
 import pandas as pd
 
 from lecteur import Alerte, Panne
-from lecteur.consigne import CRITERES, NON_DIT, ORDRES, neutraliser
-from lecteur.controle import total
-from lecteur.extraction import couper, empreinte
+from lecteur.consigne import CRITERES, NON_DIT, ORDRES
+from lecteur.extraction import empreinte
 from lecteur.extraction import texte as extraire
 from lecteur.lecture import Lecture
-from lecteur.relecture import choix, relire
 from lecteur.sec import NEW_YORK, Communique, Entreprise, dernier_communique, entreprises, recuperer
 
 COMMUNIQUES = 20
@@ -165,19 +163,6 @@ def composer_neuves(racine: Path, debut: int, fin: int, debut_exclu: date, fin_i
         except Alerte:
             continue
     return neuves
-
-
-def relire_lecture(x: Lecture, texte: str, serveur) -> dict:
-    """Avant et après la seconde question. Pour un « non dit », trois passages écartés au plus : assez pour juger, jamais le texte entier."""
-    donne, _ = couper(neutraliser(texte), x.donnes, len)
-    notes, r = relire(x.notes, donne, serveur)
-    proposes = {d.critere: d.passages for d in choix(x.notes, donne)}
-    return {
-        "cik": x.communique.cik, "ticker": x.communique.ticker, "avant": [asdict(n) for n in x.notes], "apres": [asdict(n) for n in notes],
-        "total_avant": x.total, "total": total(notes), "proposes": {c: len(p) for c, p in proposes.items()},
-        "ecartes": {n.critere: list(proposes.get(n.critere, ()))[:3] for n in notes if n.citation == NON_DIT},
-        "reponse": r.texte if r else "", "secondes": r.secondes if r else 0.0,
-    }
 
 
 CHAMPS = ("cik", "ticker", "nom", "accession", "depose_le", "url", "empreinte")

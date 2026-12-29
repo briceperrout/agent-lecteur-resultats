@@ -10,7 +10,7 @@ import time
 from datetime import date, datetime
 from pathlib import Path
 
-from lecteur import RACINE, Alerte, Panne, decision, essais, extraction, gel, lecture, machine, modele, modele_config, passage, reconnaissance, registre, reglages, relecture, sec
+from lecteur import RACINE, Alerte, Panne, decision, essais, extraction, gel, lecture, machine, modele, modele_config, passage, reconnaissance, registre, reglages, sec
 from lecteur.cadre import Cadre, cadre
 
 CACHE = RACINE / "cache"
@@ -44,11 +44,6 @@ def _analyseur() -> argparse.ArgumentParser:
     tr = commandes.add_parser("tirer-reglage", help="reprendre les communiqués déjà vus et déjà notés, pour une mise au point")
     _periode(tr)
     tr.add_argument("--neuves", type=int, nargs=2, metavar=("DEBUT", "FIN"), help="ajouter des communiqués jamais lus, pris à ces rangs de la répétition")
-    rl = commandes.add_parser("relire", help="poser seulement la seconde question, sur des lectures déjà faites (mise au point)")
-    rl.add_argument("--lectures", type=Path, nargs="+", required=True, help="pour une entreprise lue plusieurs fois, la dernière compte")
-    rl.add_argument("--part", type=int, nargs=2, metavar=("NUMERO", "TOTAL"), default=(0, 1))
-    rl.add_argument("--modele", required=True)
-    rl.add_argument("--sortie", type=Path, required=True)
     commandes.add_parser("tirer-repetition", help="tirer au sort les entreprises de la répétition générale")
     me = commandes.add_parser("mesurer", help="mesurer un lot d'essai et choisir le modèle")
     me.add_argument("--lot", type=int, required=True)
@@ -213,23 +208,6 @@ def _lire(a: argparse.Namespace) -> None:
     print(f"{n} lecture(s)")
 
 
-def _relire(a: argparse.Namespace) -> None:
-    lectures = {x.communique.cik: x for f in a.lectures for x in map(lecture.Lecture.depuis_ligne, f.read_text(encoding="utf-8").splitlines())}
-    numero, total = a.part
-    a.sortie.parent.mkdir(parents=True, exist_ok=True)
-    with (
-        open(a.sortie, "w", encoding="utf-8", buffering=1) as sortie,
-        modele.Serveur(modele.obtenir(a.modele, CACHE), reglages(), modele.programme(CACHE), modele_config(a.modele).get("reflexion")) as serveur,
-    ):
-        for x in list(lectures.values())[numero::total]:
-            texte = extraction.texte(sec.recuperer(x.communique.url, os.environ.get("SEC_CONTACT", "")))
-            if extraction.empreinte(texte) != x.empreinte:
-                raise Alerte(f"{x.communique.ticker} : le texte a changé depuis la lecture")
-            d = essais.relire_lecture(x, texte, serveur)
-            sortie.write(json.dumps(d, ensure_ascii=False) + "\n")
-            print(f"{x.communique.ticker} : {d['secondes']} s", flush=True)
-
-
 def _dossier_du_lot(lot: int) -> Path:
     return RACINE / f"essais/lot-{lot}"
 
@@ -303,7 +281,7 @@ def _fichiers(a: argparse.Namespace) -> None:
 
 
 COMMANDES = {
-    "reconnaissance": _reconnaissance, "lire": _lire, "tirer": _tirer, "tirer-reglage": _tirer_reglage, "tirer-repetition": _tirer_repetition, "relire": _relire, "mesurer": _mesurer, "liste": _liste, "verifier": _verifier, "fichiers": _fichiers,
+    "reconnaissance": _reconnaissance, "lire": _lire, "tirer": _tirer, "tirer-reglage": _tirer_reglage, "tirer-repetition": _tirer_repetition, "mesurer": _mesurer, "liste": _liste, "verifier": _verifier, "fichiers": _fichiers,
     "passage": _passage, "enregistrer": _enregistrer, "decider": _decider, "ajout-seul": _ajout_seul,
     "geler": lambda a: gel.geler(RACINE, a.modele),
     "reparer": lambda a: gel.reparer(RACINE, a.fichiers, a.motif, os.environ.get("SEC_CONTACT", ""), a.relectures),

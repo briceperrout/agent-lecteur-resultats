@@ -176,5 +176,10 @@ def test_reflexion_des_candidats(nom):
 
 def test_question_courte_sans_brouillon(fichier):
     with modele.Serveur(fichier(), reglages(), FAUX) as s:
-        r = s.choisir("question", "root ::= x", '","note":')
-    assert r.pensee == "" and [max(p, key=p.get) for p in r.probabilites] == [4, 3, 2, 1, 5]
+        texte, secondes = s.choisir("question", "root ::= relecture")
+    assert texte == "relue" and secondes >= 0
+
+
+def test_question_courte_coupee(fichier):
+    with modele.Serveur(fichier("coupe"), reglages(), FAUX) as s, pytest.raises(Alerte, match="relecture coupée"):
+        s.choisir("question", "root ::= relecture")

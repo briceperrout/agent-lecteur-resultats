@@ -9,6 +9,7 @@ from lecteur.lecture import lire
 from lecteur.modele import Reponse
 from lecteur.sec import Communique, Entreprise
 from datetime import datetime
+from tests.relit import Confirme
 from lecteur.sec import NEW_YORK
 
 BONNE = "Orders increased 22 percent compared with last year"
@@ -28,7 +29,7 @@ def telecharger(url, contact):
     return page(int(url.rsplit("/", 1)[1]))
 
 
-class Serveur:
+class Serveur(Confirme):
     """Note croissante avec le rang de l'entreprise dans le lot, donc des classements identiques d'une lecture à l'autre."""
     reglages = {"limite_texte": 100}
 

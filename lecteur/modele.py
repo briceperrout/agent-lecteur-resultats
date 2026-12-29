@@ -138,21 +138,6 @@ def probabilites_des_notes(jetons: list[dict]) -> list[dict[int, float]]:
     return trouvees
 
 
-def probabilites_apres(jetons: list[dict], marque: str) -> list[dict[int, float]]:
-    """Notes écrites juste après `marque`. Selon le modèle, l'espace qui précède le chiffre est un jeton à part ou non."""
-    trouvees, ecrit = [], ""
-    for j in jetons:
-        if j["token"].strip() in NOTES and (ecrit + j["token"]).endswith(marque + j["token"].strip()):
-            p = {}
-            for x in j["top_logprobs"]:
-                if x["token"].strip() in NOTES:
-                    n = NOTES[x["token"].strip()]
-                    p[n] = p.get(n, 0.0) + math.exp(x["logprob"])
-            trouvees.append(p)
-        ecrit += j["token"]
-    return trouvees
-
-
 class Serveur:
     """À utiliser avec `with` : le processus est toujours arrêté à la sortie."""
 
@@ -212,17 +197,17 @@ class Serveur:
     def compter(self, texte: str) -> int:
         return len(self._poster("/tokenize", {"content": texte})["tokens"])
 
-    def choisir(self, consigne: str, grammaire: str, marque: str) -> Reponse:
+    def choisir(self, consigne: str, grammaire: str) -> tuple[str, float]:
         """Question courte, sans brouillon, à la suite d'une lecture."""
         debut, r = time.monotonic(), self.reglages
         message = {"messages": [{"role": "user", "content": consigne}], "chat_template_kwargs": {"enable_thinking": False}}
         texte = DATE_DU_JOUR.sub(DATE_FIGEE, self._poster("/apply-template", message)["prompt"])
         rendu = self._poster("/completion", {
-            "prompt": texte, "grammar": grammaire, "n_probs": 20, "n_predict": r["limite_reponse"], "cache_prompt": False,
+            "prompt": texte, "grammar": grammaire, "n_predict": r["limite_reponse"], "cache_prompt": False,
             "temperature": r["temperature"], "seed": r["seed"]})
         if rendu["stop_type"] != "eos" or rendu["truncated"]:
             raise Alerte("relecture coupée avant la fin")
-        return Reponse(rendu["content"], probabilites_apres(rendu["completion_probabilities"], marque), round(time.monotonic() - debut, 1))
+        return rendu["content"], round(time.monotonic() - debut, 1)
 
     def demander(self, consigne: str, grammaire: str, brouillon: str = "") -> Reponse:
         debut, r = time.monotonic(), self.reglages

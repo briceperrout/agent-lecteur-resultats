@@ -47,6 +47,9 @@ class Faux(BaseHTTPRequestHandler):
             assert q["prompt"].endswith("</u><pense>")
             assert q["stop"] == ["<fin>"] and q["n_predict"] == 50 and q["cache_prompt"] is False and "Current date: 2027-01-01 " in q["prompt"]
             return self.rendre({"content": "je pense", "stop_type": "limit" if scenario == "pense trop" else "word", "truncated": False})
+        if q.get("grammar") == "root ::= relecture":
+            assert q["prompt"].startswith("<u>") and q["temperature"] == 0 and q["cache_prompt"] is False
+            return self.rendre({"content": "relue", "stop_type": "limit" if scenario == "coupe" else "eos", "truncated": False})
         if "Current date" in q["prompt"]:
             assert q["prompt"].endswith("</u><pense>je pense<fin><final>") and q["cache_prompt"] is True
             q["cache_prompt"] = False

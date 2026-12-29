@@ -8,6 +8,7 @@ from lecteur import Alerte, Panne
 from lecteur.consigne import ORDRES, consigne, grammaire, grammaire_du_brouillon, neutraliser
 from lecteur.controle import Note, controler, total
 from lecteur.extraction import couper, empreinte
+from lecteur.relecture import appliquer, choix, consigne as consigne_de_relecture, grammaire as grammaire_de_relecture
 from lecteur.sec import NEW_YORK, Communique
 
 
@@ -31,6 +32,8 @@ class Lecture:
     probabilites: list[dict[int, float]]
     secondes: float
     pensee: str = ""
+    relecture: str = ""  # réponse à la seconde question
+    question_de_relecture: str = ""  # son empreinte
 
     @property
     def fausses(self) -> list[str]:
@@ -52,6 +55,12 @@ class Lecture:
         return cls(**d)
 
 
+def _seconde_question(notes: list[Note], texte: str) -> tuple[list, tuple[str, str] | None]:
+    """Rien à relire si une citation est fausse, puisque la lecture est refaite, ni si tout est « non dit »."""
+    demandes = choix(notes, texte) if all(n.exacte for n in notes) else []
+    return demandes, (consigne_de_relecture(notes, demandes), grammaire_de_relecture(demandes)) if demandes else None
+
+
 def lire(communique: Communique, texte: str, serveur, modele: str, ordre: int = 0, conditions: str = "") -> Lecture:
     """Une seule lecture. Une citation fausse est signalée dans les notes, pas corrigée."""
     donne, coupe = couper(neutraliser(texte), serveur.reglages["limite_texte"], serveur.compter)
@@ -61,8 +70,13 @@ def lire(communique: Communique, texte: str, serveur, modele: str, ordre: int = 
     if len(r.probabilites) != len(criteres):
         raise Alerte("réponse incomplète : une note manque")
     notes = controler(r.texte, dict(zip(criteres, r.probabilites, strict=True)), donne, criteres)
+    demandes, seconde = _seconde_question(notes, donne)
+    relecture, secondes = serveur.choisir(*seconde) if seconde else ("", 0.0)
+    if seconde:
+        notes = appliquer(notes, demandes, relecture, donne)
     return Lecture(communique, modele, ordre, empreinte(texte), coupe, len(donne), conditions, empreinte("".join(question)),
-                   notes, total(notes), r.texte, r.probabilites, r.secondes, r.pensee)
+                   notes, total(notes), r.texte, r.probabilites, round(r.secondes + secondes, 1), r.pensee,
+                   relecture, empreinte("".join(seconde)) if seconde else "")
 
 
 def rejouer(lecture: Lecture, texte: str) -> str | None:
@@ -77,6 +91,11 @@ def rejouer(lecture: Lecture, texte: str) -> str | None:
     if empreinte(consigne(donne, criteres) + grammaire(criteres, donne) + grammaire_du_brouillon(criteres)) != lecture.question:
         return "la question posée au modèle a changé"
     notes = controler(lecture.reponse, dict(zip(criteres, lecture.probabilites, strict=True)), donne, criteres)
+    demandes, seconde = _seconde_question(notes, donne)
+    if (empreinte("".join(seconde)) if seconde else "") != lecture.question_de_relecture:
+        return "la seconde question a changé"
+    if seconde:
+        notes = appliquer(notes, demandes, lecture.relecture, donne)
     if notes != lecture.notes:
         return "les notes ont changé"
     if total(notes) != lecture.total:

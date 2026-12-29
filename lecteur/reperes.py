@@ -174,9 +174,11 @@ _ABREVIATION = re.compile(r"(?:^|\W)(?:[A-Za-z]|U\.S|U\.K|E\.U|Inc|Corp|Co|Ltd|N
 
 
 def _jusqu_a_la_phrase(mots: list[str], minimum: int) -> list[str]:
-    """Coupe à la fin de la phrase, après `minimum` mots, ou au nombre de mots permis."""
+    """Coupe à la fin de la phrase, après `minimum` mots et cinq vrais mots, ou au nombre de mots permis."""
+    vrais = 0
     for i, mot in enumerate(mots[:LONGUEUR_CITATION], 1):
-        if i >= minimum and _FIN.search(mot) and not _ABREVIATION.search(mot):
+        vrais += bool(re.search(r"\w", mot))
+        if i >= minimum and vrais >= MOTS_MINIMUM and _FIN.search(mot) and not _ABREVIATION.search(mot):
             return mots[:i]
     return mots[:max(LONGUEUR_CITATION, minimum)]
 

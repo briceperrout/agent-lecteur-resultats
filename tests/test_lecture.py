@@ -1,4 +1,5 @@
 import json
+from dataclasses import replace
 from datetime import datetime
 
 import pytest
@@ -9,6 +10,7 @@ from lecteur.extraction import empreinte
 from lecteur.lecture import Lecture, lire, lire_officiel, rejouer
 from lecteur.modele import Reponse
 from lecteur.sec import NEW_YORK, Communique
+from tests.relit import Confirme
 
 C = Communique(7, "VTL", "0-26-1", datetime(2026, 11, 5, 16, 15, tzinfo=NEW_YORK), "https://www.sec.gov/x.htm")
 BONNE = "Orders increased 22 percent compared with last year"
@@ -21,7 +23,7 @@ def reponse(ordre, citation=BONNE, note=5):
     return Reponse(json.dumps(contenu), [{x["note"]: 0.9} for x in contenu], 12.5)
 
 
-class FauxServeur:
+class FauxServeur(Confirme):
     reglages = {"limite_texte": 10_000}
 
     def __init__(self, *suite):
@@ -105,7 +107,7 @@ def test_rejouer_sans_le_modele(monkeypatch):
     monkeypatch.setattr("lecteur.lecture.grammaire", lambda o, t: "autre")
     assert rejouer(r, TEXTE) == "la question posée au modèle a changé"
     monkeypatch.undo()
-    monkeypatch.setattr("lecteur.lecture.controler", lambda *a: [])
+    monkeypatch.setattr("lecteur.lecture.appliquer", lambda *a: [])
     assert rejouer(r, TEXTE) == "les notes ont changé"
 
 
@@ -126,3 +128,29 @@ def test_deux_echecs_ecartent_mais_pas_une_panne():
         lire_officiel(C, TEXTE, FauxServeur(Alerte("réponse coupée"), Alerte("réponse coupée")), "qwen")
     with pytest.raises(Panne):
         lire_officiel(C, TEXTE, FauxServeur(Panne("serveur arrêté")), "qwen")
+
+
+def test_la_seconde_question_corrige_archive_et_se_rejoue():
+    texte = TEXTE + "\nBacklog reached $4 billion, up 9% this quarter."
+    s = FauxServeur(reponse(ORDRES[0]))
+    s.choisir = lambda q, g: ("[demande] passage 1 states: old orders. Proof: no -> passage 2\n", 30.0)
+    r = lire(C, texte, s, "qwen")
+    n = {x.critere: x for x in r.notes}["demande"]
+    assert n.citation == "Backlog reached $4 billion, up 9% this quarter." and n.exacte and (r.total, r.secondes) == (2.0, 42.5)
+    assert Lecture.depuis_ligne(r.en_ligne()) == r and rejouer(r, texte) is None
+    assert rejouer(replace(r, relecture=r.relecture.replace("2\n", "0\n")), texte) == "les notes ont changé"
+    assert rejouer(replace(r, question_de_relecture="x"), texte) == "la seconde question a changé"
+
+
+def test_une_relecture_illisible_fait_relire_dans_l_autre_ordre():
+    s = FauxServeur(reponse(ORDRES[0]), reponse(ORDRES[1]))
+    suite = iter([("", 1.0), Confirme().choisir("", '"[demande] passage 1 states: "')])
+    s.choisir = lambda q, g: next(suite)
+    assert lire_officiel(C, TEXTE, s, "qwen").ordre == 1
+
+
+def test_pas_de_seconde_question_apres_une_citation_fausse_ou_si_tout_est_non_dit():
+    for r in (reponse(ORDRES[0], "Orders increased 99 percent compared with last year"), reponse(ORDRES[0], "NON DIT", 3)):
+        s = FauxServeur(r)
+        s.choisir = None
+        assert lire(C, TEXTE, s, "qwen").relecture == ""
