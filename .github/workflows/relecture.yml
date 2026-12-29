@@ -1,0 +1,61 @@
+# Mise au point de la seconde question, sur des lectures déjà faites : la première n'est pas refaite. Ne compte pas comme un essai.
+# Lancement : pousser le code sur la branche lancer/relecture-K, où K est le numéro de la version.
+name: relecture
+on:
+  push:
+    branches: ["lancer/relecture-*"]
+permissions:
+  contents: read
+env:
+  LECTURES: "reglage-8 reglage-9 reglage-10" # la dernière compte pour les entreprises lues plusieurs fois
+jobs:
+  relire:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 180
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install -q -e . -c contraintes.txt
+      - run: |
+          mkdir -p recu
+          for r in $LECTURES; do
+            git fetch -q --depth 1 origin "resultats/$r"
+            git show "FETCH_HEAD:essais/$r/lectures-gemma.jsonl" > "recu/$r.jsonl"
+          done
+          python -m lecteur relire --modele gemma --lectures $(for r in $LECTURES; do echo "recu/$r.jsonl"; done) --part "$PART" 18 --sortie "sortie/$PART.jsonl"
+        env:
+          PART: ${{ matrix.part }}
+          SEC_CONTACT: ${{ secrets.SEC_CONTACT }}
+      - uses: actions/upload-artifact@v4
+        with:
+          name: relecture-${{ matrix.part }}
+          path: sortie
+          retention-days: 30
+  rassembler:
+    needs: relire
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          path: recu
+      - run: |
+          N="${GITHUB_REF_NAME##*-}"
+          mkdir -p "essais/relecture-$N"
+          cat recu/relecture-*/*.jsonl > "essais/relecture-$N/relectures.jsonl"
+          wc -l "essais/relecture-$N/relectures.jsonl"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git switch -c "resultats/relecture-$N"
+          git add "essais/relecture-$N"
+          git commit -m "Seconde question $N"
+          git push origin "resultats/relecture-$N"

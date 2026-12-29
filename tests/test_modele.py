@@ -172,3 +172,9 @@ def test_sans_reflexion(fichier):
 @pytest.mark.parametrize("nom", ["gemma", "gptoss"])
 def test_reflexion_des_candidats(nom):
     assert set(lecteur.modele_config(nom)["reflexion"]) == {"arguments", "debut", "arret", "suite", "limite"}
+
+
+def test_question_courte_sans_brouillon(fichier):
+    with modele.Serveur(fichier(), reglages(), FAUX) as s:
+        r = s.choisir("question", "root ::= x", '","note":')
+    assert r.pensee == "" and [max(p, key=p.get) for p in r.probabilites] == [4, 3, 2, 1, 5]

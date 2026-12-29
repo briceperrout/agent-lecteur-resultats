@@ -166,3 +166,39 @@ def reperes(ordre: tuple[str, ...], texte: str) -> str:
         vues = list(dict.fromkeys(" ".join(ligne.split()) for _, ligne, _ in _par_ligne(critere, texte)))[:PAR_CRITERE]
         blocs += [f"[{critere}]", *(f"- {x if len(x) <= LONGUEUR else x[:LONGUEUR].rsplit(' ', 1)[0] + ' (…)'}" for x in vues or ["none found"])]
     return "\n".join(blocs)
+
+
+CANDIDATS, LONGUEUR_CITATION = 12, 40  # passages proposés à la relecture ; mots, au plus, par passage
+_FIN = re.compile(r"[.!?][”\"’')\]]*$")
+_ABREVIATION = re.compile(r"(?:^|\W)(?:[A-Za-z]|U\.S|U\.K|E\.U|Inc|Corp|Co|Ltd|No|Nos|vs|Dr|Mr|Ms|Mrs|Jr|St|approx|est|[JFMASOND][a-z]{2,3})\.$")
+
+
+def _jusqu_a_la_phrase(mots: list[str], minimum: int) -> list[str]:
+    """Coupe à la fin de la phrase, après `minimum` mots, ou au nombre de mots permis."""
+    for i, mot in enumerate(mots[:LONGUEUR_CITATION], 1):
+        if i >= minimum and _FIN.search(mot) and not _ABREVIATION.search(mot):
+            return mots[:i]
+    return mots[:max(LONGUEUR_CITATION, minimum)]
+
+
+def raccourcir(citation: str) -> str:
+    return " ".join(_jusqu_a_la_phrase(citation.split(), MOTS_MINIMUM))
+
+
+def candidats(critere: str, texte: str, deja: list[str] = ()) -> list[str]:
+    """Passages à proposer à la relecture : une phrase ou une rangée chacun, dans l'ordre du texte, après ceux de `deja`."""
+    mots, clair, trouves = texte.split(), _CLAIR.get(critere), []
+    for rang, ligne, debuts in _par_ligne(critere, texte):
+        fin_de_ligne, libre = rang + len(ligne.split()), 0
+        for a, b in debuts:
+            if a < libre:
+                continue  # cette phrase est déjà prise
+            passage = _jusqu_a_la_phrase(mots[rang + a:max(fin_de_ligne, rang + b)], b - a)
+            libre = a + len(passage)
+            trouves.append((not (clair and clair.search(" ".join(passage))), len(trouves), " ".join(passage)))
+    gardes = list(deja)
+    for _, _, p in sorted(trouves):
+        if len(gardes) < CANDIDATS and not any(p in g or g in p for g in gardes):
+            gardes.append(p)
+    ordre = {p: i for _, i, p in reversed(trouves)}
+    return gardes[:len(deja)] + sorted(gardes[len(deja):], key=ordre.get)

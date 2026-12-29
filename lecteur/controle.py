@@ -42,7 +42,7 @@ def _presente(citation: str, texte_normalise: str) -> bool:
     return re.search(debut + re.escape(c) + fin, texte_normalise) is not None
 
 
-def _esperance(critere: str, probabilites: dict[int, float]) -> float:
+def esperance(critere: str, probabilites: dict[int, float]) -> float:
     masse = sum(probabilites.values())
     if masse <= 0:
         raise Alerte(f"probabilité absente pour {critere}")
@@ -67,12 +67,12 @@ def controler(reponse: str, probabilites: dict[str, dict[int, float]], texte: st
     source, notes = _normaliser(texte), []
     for x in _lire(reponse, ordre):
         critere, citation, note = x["critere"], x["citation"], x["note"]
-        esperance = _esperance(critere, probabilites.get(critere, {}))
+        moyenne = esperance(critere, probabilites.get(critere, {}))
         if citation.strip() == NON_DIT:
-            exacte, esperance = note == NEUTRE, 0.0
+            exacte, moyenne = note == NEUTRE, 0.0
         else:
             exacte = _presente(citation, source)
-        notes.append(Note(critere, note - NEUTRE, esperance, citation, str(x.get("raison", "")), exacte))
+        notes.append(Note(critere, note - NEUTRE, moyenne, citation, str(x.get("raison", "")), exacte))
     return notes
 
 
