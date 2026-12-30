@@ -52,8 +52,13 @@ def _regles_de_citation(ordre: tuple[str, ...], texte: str) -> list[str]:
     for n, critere in enumerate(ordre):
         debuts = passages(critere, texte)
         utiles |= {fin for _, fin in debuts}
-        regles.append(f"citation{n} ::= " + " | ".join(
-            [*([] if en_parle(critere, texte) else [f'"{NON_DIT}"']), *(f"{_litteral(' '.join(m for m, _ in mots[a:b]))} s{b}" for a, b in debuts)]))
+        reponses = []
+        if debuts:
+            regles.append(f"citation{n} ::= " + " | ".join(f"{_litteral(' '.join(m for m, _ in mots[a:b]))} s{b}" for a, b in debuts))
+            reponses.append(f'citation{n} "\\",\\"raison\\":\\"" raison "\\",\\"note\\":" [1-5] "}}"')
+        if not en_parle(critere, texte):  # sans preuve, la note est neutre
+            reponses.append(f'"{NON_DIT}\\",\\"raison\\":\\"" raison "\\",\\"note\\":3}}"')
+        regles.append(f"reponse{n} ::= " + " | ".join(reponses))
     suites, suivant = [], False
     for i in range(len(mots) + 1):
         if suivant or i in utiles:
@@ -65,7 +70,7 @@ def _regles_de_citation(ordre: tuple[str, ...], texte: str) -> list[str]:
 def grammaire(ordre: tuple[str, ...], texte: str) -> str:
     """Grammaire GBNF : les cinq critères dans l'ordre, avec une citation prise dans `texte`, une raison, puis une note de 1 à 5."""
     objets = ' ",\\n" '.join(
-        f'"{{\\"critere\\":\\"{nom}\\",\\"citation\\":\\"" citation{n} "\\",\\"raison\\":\\"" raison "\\",\\"note\\":" [1-5] "}}"' for n, nom in enumerate(ordre)
+        f'"{{\\"critere\\":\\"{nom}\\",\\"citation\\":\\"" reponse{n}' for n, nom in enumerate(ordre)
     )
     return "\n".join([
         f'root ::= "[" {objets} "]"',

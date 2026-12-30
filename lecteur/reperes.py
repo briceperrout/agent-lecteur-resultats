@@ -31,8 +31,8 @@ SUJETS = {
     "mauvaises_nouvelles": r"\b(?:impair\w+|restructur\w+|severance|litigation|lawsuits?|legal|settle\w*|investigat\w+|recalls?|closures?|clos(?:e|ing) (?:of|our|the|its)"
                            r"|shut\w*|fire|strike|terminat\w+|charges?|penalt\w+|disput\w+|write[- ]?(?:downs?|offs?)|incident|outages?|hurricane|separation"
                            r"|workforce|layoffs?|corrections?|MDCs?|optimization|transform\w*|cost[- ]reduction|weakness|delays?"
-                           r"|(?:acquisition|merger|integration)[- ]related (?:expenses?|costs?)|merger (?:and|&) integration"
-                           r"|extinguishment of debt|debt extinguishment|(?:negatively|unfavorabl[ey]) impact\w*)\b",
+                           r"|(?:acquisition|merger|integration|transaction)(?:[- ]related)? (?:expenses?|costs?)|merger (?:and|&) integration"
+                           r"|extinguishment of debt|debt extinguishment|(?:negatively|unfavorabl[ey]) impact\w*|unfavorable (?:\w+ )?adjustments?)\b",
 }
 # Une phrase exclue ne masque pas ses voisines ; un avertissement sur les risques exclut toute la ligne.
 EXCLUS_LIGNE = {
@@ -48,7 +48,7 @@ EXCLUS_PHRASE = {
     "benefice": r"\bguidance\b|attributable to (?:the )?non-?controlling",
     "marges": r"EBITDA(?!\d?\s+margin)|\((?:previously|prior)|\b(?:guidance|outlook|expect(?:s|ed)?)\b|\|\s*to\s*\|"
               r"|\boperating earnings\b.*\bper share|\bbusiness segment operating|^(?!.*\b(?:operating|gross) (?:income )?margin).*\bsegment margin",
-    "mauvaises_nouvelles": r"\bnon-GAAP\b|\bimpact\w*[^.;|]*\b(?:currenc|foreign exchange)|\(recover(?:y|ies)\)[^|]*\|\s*\$?\s*\(",
+    "mauvaises_nouvelles": r"\bnon-GAAP\b|\bdividends?\b|\bimpact\w*[^.;|]*\b(?:currenc|foreign exchange)|\(recover(?:y|ies)\)[^|]*\|\s*\$?\s*\(",
 }
 CHIFFRES = {"previsions": 1, "demande": 0, "benefice": 2, "marges": 1, "mauvaises_nouvelles": 0}
 CUMUL = re.compile(r"\b(?:first )?(?:nine|six) months|year[- ]to[- ]date|\b(?:39|26) weeks", re.I)
@@ -66,9 +66,11 @@ _RIEN = re.compile(r"^[^|]*\|\s*(?:[—–-]|\$?\s*[—–-]|0)\s*\|")  # rangé
 _MARGE_SANS_CHIFFRE = re.compile(r"\b(?:higher|lower|improved|weaker|stronger) (?:\w+ ){0,3}margins?\b", re.I)  # se cite sans chiffre
 _CLAIR = {  # ce dont un communiqué ne parle pas par hasard
     "demande": re.compile(r"\b(?:backlog|bookings|orders|demand|uptake|occupancy|leased|signed (?:\w+ ){0,2}leases|remaining performance obligations?|ARR|membership|rated issuance)\b", re.I),
-    "mauvaises_nouvelles": re.compile(r"^[^|]*\b(?:restructuring|impairment|severance|settlement charge|(?:acquisition|merger|integration)[- ]related (?:expenses?|costs?)|merger (?:and|&) integration)\b[^|]*\|\s*\(?\$?\s*\(?\d"
-                                      r"|\b(?:negatively|unfavorabl[ey]) impact\w*(?: [^\s|]+){0,9} \$\d", re.I),
+    "mauvaises_nouvelles": re.compile(r"^[^|]*\b(?:restructuring|impairment|severance|settlement charge|(?:acquisition|merger|integration|transaction)(?:[- ]related)? (?:expenses?|costs?)|merger (?:and|&) integration)\b[^|]*\|\s*\(?\$?\s*\(?\d"
+                                      r"|\b(?:negatively|unfavorabl[ey]) (?:impact\w*|(?:\w+ )?adjustments?)(?: [^\s|]+){0,9} \$\d"
+                                      r"|\$\d[^|.]*(?:\.\d[^|.]*)?\b(?:acquisition|merger|transaction)(?:[- ]related)? (?:expenses|costs)\b", re.I),
     "marges": _MARGE_SANS_CHIFFRE,
+    "previsions": re.compile(r"\b(?:rais|increas|lower|cut|reaffirm|reiterat|maintain|narrow|updat)\w*\b[^.|]{0,60}\b(?:guidance|outlook|forecast)\b", re.I),
 }
 
 
@@ -157,6 +159,10 @@ def en_parle(critere: str, texte: str) -> bool:
     """Vrai si un passage permis parle clairement du critère : « NON DIT » serait alors faux."""
     clair = _CLAIR.get(critere)
     return clair is not None and any(clair.search(ligne) for _, ligne, _ in _par_ligne(critere, texte))
+
+
+def est_clair(critere: str, passage: str) -> bool:
+    return bool((clair := _CLAIR.get(critere)) and clair.search(passage))
 
 
 def reperes(ordre: tuple[str, ...], texte: str) -> str:

@@ -65,6 +65,8 @@ def cites(critere, texte):
     ("demande", "Signed an exploration agreement with Libya’s National Oil Corporation in the Sirte Basin, advancing its growth strategy"),
     ("demande", "We have elected the practical expedient to not disclose remaining performance obligations for contracts with original terms of twelve months"),
     ("marges", "Reported segment margin | 24.3% | 24.9% | total"),
+    # Mise au point 11.
+    ("mauvaises_nouvelles", "The Board of Directors has declared a quarterly cash dividend of $1.10 per share, to be paid to shareholders who reached agreement"),
 ])
 def test_passages_refuses(critere, ligne):
     assert cites(critere, ligne) == []
@@ -106,6 +108,9 @@ def test_passages_refuses(critere, ligne):
     ("marges", "Operating margin of 14.8% increased 640 basis points and segment margin of 21.3% expanded 370 basis points"),
     ("mauvaises_nouvelles", "Net income was negatively impacted by $53 million from Loss on debt extinguishment"),
     ("mauvaises_nouvelles", "resulting in an unfavorable impact on income before income taxes of approximately $400 million"),
+    # Mise au point 11.
+    ("mauvaises_nouvelles", "Operating income included $14.4 million of transaction expenses related to the proposed merger"),
+    ("mauvaises_nouvelles", "Lower profit due to unfavorable profit adjustments of $45 million on two programs"),
 ])
 def test_passages_acceptes(critere, ligne):
     assert ligne in cites(critere, ligne) or cites(critere, ligne) and ligne.startswith(cites(critere, ligne)[0])
@@ -188,6 +193,11 @@ def test_le_sujet_reste_pres_du_debut():
     ("marges", "Operating margin | 32.0% | 33.4% | (140) bps", False),
     ("mauvaises_nouvelles", "Acquisition-related expenses | 117 | 152 | — | total", True),
     ("mauvaises_nouvelles", "Pension settlement charge | 187 | — | — | total", True),
+    # Mise au point 11.
+    ("mauvaises_nouvelles", "Operating income included $14.4 million of transaction expenses related to the proposed merger", True),
+    ("mauvaises_nouvelles", "Lower profit due to unfavorable profit adjustments of $45 million on two programs", True),
+    ("previsions", "Acme raises its full-year outlook after a record quarter for sales", True),
+    ("previsions", "The company sees a sound outlook for sales of $4 billion next year", False),
     # Mise au point 9.
     ("mauvaises_nouvelles", "Restructuring charges and other initiative expenses (3) | 9 | 1 | 12 | 4", True),
     ("mauvaises_nouvelles", "Net income was negatively impacted by $53 million from Loss on debt extinguishment", True),

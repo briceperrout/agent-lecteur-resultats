@@ -82,3 +82,16 @@ def test_un_passage_absent_du_texte_est_signale():
 def test_reponse_inutilisable(reponse):
     with pytest.raises(Alerte, match="relecture"):
         appliquer(NOTES, choix(NOTES, TEXTE), reponse, TEXTE)
+
+
+def test_non_dit_interdit_si_un_autre_passage_est_clair():
+    dividende = "Our partners agreed to end a contract this year"
+    notes = [Note("mauvaises_nouvelles", -1, -0.8, dividende, "r", True)]
+    d = choix(notes, TEXTE)
+    assert d[0].passages[1] == "Restructuring charges | 12 | 5 | 30 | 9" and d[0].preuve_certaine
+    assert '("yes -> passage 1" | "no -> passage " ("2"))' in grammaire(d)
+    with pytest.raises(Alerte, match="relecture"):
+        appliquer(notes, d, "[mauvaises_nouvelles] passage 1 states: an old contract. Proof: no -> passage 0\n", TEXTE)
+    seule = choix([Note("mauvaises_nouvelles", -1, -0.8, "Restructuring charges | 12 | 5 | 30 | 9", "r", True)], TEXTE)
+    assert not seule[0].preuve_certaine  # la citation déjà refusée ne compte pas
+    assert not any(x.preuve_certaine for x in choix(NOTES, TEXTE))  # un mot comme « demand » ne suffit pas

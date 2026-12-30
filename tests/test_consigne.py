@@ -60,7 +60,7 @@ def possibles(texte, critere, ordre=CRITERES):
             m = re.fullmatch(r'\((".*") (s\d+)\)\?', r)
             for x in suites(m[2]):
                 yield json.loads(m[1]) + x
-    regle = regles[f"citation{ordre.index(critere)}"]
+    regle = regles.get(f"citation{ordre.index(critere)}", "")
     return {json.loads(f'"{json.loads(debut)}{x}"') for debut, suite in re.findall(r'("(?:[^"\\]|\\.)*") (s\d+)', regle) for x in suites(suite)}
 
 
@@ -68,7 +68,7 @@ def test_grammaire():
     g = grammaire(ORDRES[1], TEXTE)
     racine = next(x for x in g.splitlines() if x.startswith("root"))
     assert re.findall(r'critere\\":\\"(\w+)', racine) == list(ORDRES[1])
-    assert "[1-5]" in racine and '"NON DIT"' in g and "{0,300}" in g
+    assert '"NON DIT' in g and "{0,300}" in g
 
 
 def test_seuls_les_passages_du_critere_sont_possibles():
@@ -127,4 +127,13 @@ def test_le_brouillon_traite_chaque_critere_une_fois_et_reste_court(ordre):
 
 def test_non_dit_interdit_si_le_communique_en_parle():
     regles = dict(x.split(" ::= ", 1) for x in grammaire(CRITERES, TEXTE).splitlines())
-    assert "NON DIT" not in regles["citation1"] and "NON DIT" in regles["citation3"]
+    assert "NON DIT" not in regles["reponse1"] and "NON DIT" in regles["reponse3"]
+
+
+def test_non_dit_impose_la_note_neutre():
+    regles = dict(x.split(" ::= ", 1) for x in grammaire(CRITERES, TEXTE).splitlines())
+    for n in range(5):
+        libre, _, neutre = regles[f"reponse{n}"].partition('"NON DIT')
+        assert "[1-5]" not in neutre and (not neutre or neutre.endswith('\\"note\\":3}"'))
+        assert ("[1-5]" in libre) == (f"citation{n}" in regles)
+    assert "[1-5]" in regles["reponse1"]
