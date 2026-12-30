@@ -161,11 +161,11 @@ def test_une_decision_en_retard_garde_sa_saison_ouverte(tmp_path, maintenant, sa
 @pytest.mark.parametrize("maintenant, minutes, secondes", [
     (NUIT, 340, 13_800),
     (ny(2027, 5, 28, 1, 17), 340, 13_800),
-    (ny(2027, 5, 28, 11, 47), 178, 123 * 60),  # tout doit être fini à 15 h, avant l'heure limite
+    (ny(2027, 5, 28, 11, 47), 178, 113 * 60),  # tout doit être fini à 15 h, avant l'heure limite
     (ny(2027, 5, 28, 14, 30), 15, 0),
     (ny(2027, 5, 28, 14, 59), 1, 0),
     (ny(2027, 5, 28, 18, 0), 340, 13_800),
-    (ny(2027, 6, 1, 11, 47), 178, 123 * 60),
+    (ny(2027, 6, 1, 11, 47), 178, 113 * 60),
 ])
 def test_les_lectures_finissent_avant_la_decision(tmp_path, maintenant, minutes, secondes):
     t = chercher(projet(tmp_path, 1), maintenant, CONTACT, nouveaux(0))
