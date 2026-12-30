@@ -43,12 +43,12 @@ EXCLUS_LIGNE = {
     "mauvaises_nouvelles": r"forward-looking|risks? (?:and|factors)",
 }
 EXCLUS_PHRASE = {
-    "previsions": r"\b(?:webcast|conference call)\b",
+    "previsions": r"\b(?:webcast|conference call)\b|\b(?:expenses?|costs?) guidance",
     "demande": r"\bcomp(?:arable)?(?: store)? sales|\b(?:webcast|conference call)\b|\bnon-GAAP\b|\bdemand deposits|\bexploration agreement",
     "benefice": r"\bguidance\b|attributable to (?:the )?non-?controlling",
     "marges": r"EBITDA(?!\d?\s+margin)|\((?:previously|prior)|\b(?:guidance|outlook|expect(?:s|ed)?)\b|\|\s*to\s*\|"
               r"|\boperating earnings\b.*\bper share|\bbusiness segment operating|^(?!.*\b(?:operating|gross) (?:income )?margin).*\bsegment margin",
-    "mauvaises_nouvelles": r"\bnon-GAAP\b|\bdividends?\b|\bimpact\w*[^.;|]*\b(?:currenc|foreign exchange)|\(recover(?:y|ies)\)[^|]*\|\s*\$?\s*\(",
+    "mauvaises_nouvelles": r"\bnon-GAAP\b|\bdividends?\b|\baccumulated (?:depletion|depreciation|amortization)|\bfor the (?:six|nine|twelve)[- ]months?\b|\bimpact\w*[^.;|]*\b(?:currenc|foreign exchange)|\(recover(?:y|ies)\)[^|]*\|\s*\$?\s*\(",
 }
 CHIFFRES = {"previsions": 1, "demande": 0, "benefice": 2, "marges": 1, "mauvaises_nouvelles": 0}
 CUMUL = re.compile(r"\b(?:first )?(?:nine|six) months|year[- ]to[- ]date|\b(?:39|26) weeks", re.I)
@@ -62,7 +62,7 @@ _CELLULE = re.compile(r"\|\s*(?=[($€£~\d])[^|]*\d")  # case de tableau qui co
 _FAIT = re.compile(r"\b(?:recogni[sz]\w+|record(?:ed|s|ing)|incur\w+|announc\w+|entered|reached|agree[ds]?|settled?|expects?|issued|include[sd]?|reflect\w*|caused|closed|driven)\b", re.I)
 _EXCEPTIONNEL = re.compile(r"\bone-time|tariff refunds?", re.I)
 _DATE = re.compile(rf"\b{MOIS} \d{{1,2}}(?:, 20\d\d)?\b", re.I)
-_RIEN = re.compile(r"^[^|]*\|\s*(?:[—–-]|\$?\s*[—–-]|0)\s*\|")  # rangée dont le premier chiffre, celui du trimestre, est vide
+_RIEN = re.compile(r"^[^|]*\|\s*(?:[—–-]|\$?\s*[—–-]|\$?\s*0(?:\.0+)?)\s*\|")  # rangée dont le premier chiffre, celui du trimestre, est vide
 _MARGE_SANS_CHIFFRE = re.compile(r"\b(?:higher|lower|improved|weaker|stronger) (?:\w+ ){0,3}margins?\b", re.I)  # se cite sans chiffre
 _CLAIR = {  # ce dont un communiqué ne parle pas par hasard
     "demande": re.compile(r"\b(?:backlog|bookings|orders|demand|uptake|occupancy|leased|signed (?:\w+ ){0,2}leases|remaining performance obligations?|ARR|membership|rated issuance)\b", re.I),

@@ -67,6 +67,12 @@ def cites(critere, texte):
     ("marges", "Reported segment margin | 24.3% | 24.9% | total"),
     # Mise au point 11.
     ("mauvaises_nouvelles", "The Board of Directors has declared a quarterly cash dividend of $1.10 per share, to be paid to shareholders who reached agreement"),
+    # Mise au point 12.
+    ("mauvaises_nouvelles", "Acquisition and integration costs | 0.00 | 0.00 | total | per share"),
+    ("mauvaises_nouvelles", "Accumulated depletion, depreciation, amortization and impairment | (33,000) | (27,782) | total"),
+    ("mauvaises_nouvelles", "Finally, $6 million of restructuring payments were reflected in other payments for the nine month period ended September 30, 2026."),
+    ("previsions", "Decreases 2026 Adjusted Operating Expense Guidance to $830 to $845 million from $838 to $853 million"),
+    ("previsions", "improved full-year cost guidance to $925 and $1,520 per ounce, respectively"),
 ])
 def test_passages_refuses(critere, ligne):
     assert cites(critere, ligne) == []

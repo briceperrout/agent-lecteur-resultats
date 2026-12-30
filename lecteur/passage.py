@@ -19,7 +19,7 @@ PANNES_TOLEREES = 20
 JOURS_D_ARRET = 3  # après trois jours différents, ce communiqué est refusé
 MINUTES = 340  # d'une machine, au plus
 SECONDES = 13_800  # aucune lecture ne commence après
-LECTURE = 55  # minutes, au pire
+LECTURE = 65  # minutes, au pire
 AVANT_LA_LIMITE = timedelta(minutes=30)  # pour enregistrer et publier
 MISE_EN_ROUTE = 15  # minutes, entre la recherche et la première lecture
 ANORMAL = 10  # alertes et refus en un seul passage
